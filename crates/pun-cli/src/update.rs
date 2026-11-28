@@ -157,7 +157,7 @@ fn pre_update(project: &Project, a: &InstallArgs, plan: &Plan) -> Result<()> {
 
 /// The global config.json, when there is one. As Composer, one that can't be read or isn't JSON stops the run: its
 /// repositories and policy would otherwise be dropped without a word.
-fn global_config() -> Result<Option<Map<String, Value>>> {
+pub(crate) fn global_config() -> Result<Option<Map<String, Value>>> {
     let Some((home, _)) = composer_dirs() else {
         return Ok(None);
     };

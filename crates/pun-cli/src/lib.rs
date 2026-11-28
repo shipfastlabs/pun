@@ -11,6 +11,7 @@ mod baseline;
 mod cache;
 mod composer;
 mod console;
+mod create_project;
 mod exec;
 mod extensions;
 pub mod finder;
