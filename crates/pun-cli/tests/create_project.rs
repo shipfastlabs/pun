@@ -26,6 +26,13 @@ const DIGESTED: [&str; 3] = [
     "vendor/composer/LICENSE",
 ];
 
+/// Whether a case needs `--add-repository`, which Pun doesn't support yet (context/PLAN.md §3): it writes the
+/// repository into the new composer.json with Composer's `JsonManipulator`, which `pun composer config` brings. Until
+/// then a case that passes it is checked only where Composer stops before it gets there, with an error.
+fn needs_add_repository(case: &Value) -> bool {
+    strings(&case["args"]).any(|a| a == "--add-repository") && case.get("message").is_none()
+}
+
 /// The config.json of `COMPOSER_HOME` every case runs with: packagist.org off, so nothing goes over the network.
 const HOME_CONFIG: &str = "{\n    \"repositories\": [{\"packagist.org\": false}]\n}\n";
 
@@ -176,12 +183,11 @@ fn files_difference(case: &Value, got: &Outcome) -> Option<String> {
 
 /// Every case, so one run reports every difference rather than the first.
 #[test]
-#[ignore = "`pun composer create-project` is not built yet"]
 fn create_project_matches_composer() {
     let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
     let cases = fixture["cases"].as_array().unwrap();
     let mut failures = vec![];
-    for case in cases {
+    for case in cases.iter().filter(|c| !needs_add_repository(c)) {
         let got = run(case);
         let mut differences = vec![];
         if let Some(message) = case.get("message").and_then(Value::as_array) {
@@ -212,4 +218,59 @@ fn create_project_matches_composer() {
         cases.len(),
         failures.join("\n\n")
     );
+}
+
+/// A package from a dist archive: refused over plain HTTP under `secure-http`, and downloaded with
+/// `--no-secure-http` (here from a port nothing listens on, so the download fails); and a package without a dist
+/// archive, which Pun can't install from its source. The repositories are the global config's, as without
+/// `--repository` Composer looks there (and in packagist.org, which is off).
+#[test]
+fn create_project_from_a_dist_archive() {
+    let dir = scratch("create-project", "dist");
+    let home = dir.join(".composer");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(
+        home.join("config.json"),
+        r#"{"repositories": [{"packagist.org": false}, {"type": "package", "package": [
+            {"name": "acme/zipped", "version": "1.0.0", "dist": {"type": "zip", "url": "http://127.0.0.1:9/z.zip"}},
+            {"name": "acme/bare", "version": "1.0.0"}
+        ]}]}"#,
+    )
+    .unwrap();
+    let pun = |args: &[&str]| {
+        let out = common::clean_env(&mut Command::new(PUN), &["PATH"])
+            .args(["composer", "create-project"])
+            .args(args)
+            .current_dir(&dir)
+            .env("PUN_AGENT", "0")
+            .env("HOME", &dir)
+            .env("COMPOSER_HOME", &home)
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let (code, err) = pun(&["acme/zipped", "a"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(
+        err.contains("Your configuration does not allow connections to http://127.0.0.1:9/z.zip"),
+        "{err}"
+    );
+    let (code, err) = pun(&["acme/zipped", "b", "--no-secure-http"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(
+        err.contains("127.0.0.1:9") && !err.contains("does not allow connections"),
+        "{err}"
+    );
+    let (code, err) = pun(&["acme/bare", "c"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(
+        err.contains(
+            "acme/bare 1.0.0 has no dist archive, and installing from source isn't supported yet"
+        ),
+        "{err}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
 }
