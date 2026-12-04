@@ -18,7 +18,6 @@ use mago_codex::ttype::atomic::object::named::TNamedObject;
 use mago_codex::ttype::expander::{StaticClassType, TypeExpansionOptions, expand_union};
 use mago_codex::ttype::union::TUnion;
 use mago_codex::ttype::*;
-use mago_codex::visibility::Visibility;
 use mago_database::file::FileType;
 use mago_names::ResolvedNames;
 use mago_names::resolver::NameResolver;
@@ -834,6 +833,42 @@ fn mixin_model(
         })
 }
 
+/// Whether PHPStan's `ClassReflection::getInstanceProperty()` answers a read of `property` (with its `$`) on
+/// `class` from `scope` with the class's native property: a non-static one the scope can read. Otherwise it asks the
+/// `@property` tags and the extensions, so a relation or a column named like Model's protected `$changes` is read
+/// through `__get()` from outside the model.
+pub(crate) fn reads_native_property(
+    codebase: &CodebaseMetadata,
+    class: &[u8],
+    property: &[u8],
+    scope: Option<&[u8]>,
+) -> bool {
+    let (Some(receiver), Some(declaring), Some(p)) = (
+        codebase.get_class_like(class),
+        (codebase.get_declaring_property_class(class, property))
+            .and_then(|d| codebase.get_class_like(d.as_bytes())),
+        codebase.get_declaring_property(class, property),
+    ) else {
+        return false;
+    };
+    // a trait's property belongs to the class that uses it, as PHPStan's reflection declares it
+    let owner = if declaring.kind.is_trait() {
+        crate::codebase::trait_property_class(
+            codebase,
+            receiver,
+            declaring,
+            property,
+            p.read_visibility.is_private(),
+        )
+        .0
+        .name
+    } else {
+        declaring.name
+    };
+    !p.flags.is_static()
+        && crate::codebase::is_visible(codebase, scope, owner.as_bytes(), p.read_visibility)
+}
+
 fn relation_count(codebase: &CodebaseMetadata, class: &[u8], property: &str) -> bool {
     let Some(relation) = property.strip_suffix("_count") else {
         return false;
@@ -1106,31 +1141,24 @@ impl ExpressionHook for ModelAttributes {
                     let mixin = mixin_model(context.codebase(), n, &dollar);
                     let n = mixin.as_ref().unwrap_or(n);
                     let class = n.name.as_bytes();
-                    let codebase = context.codebase();
-                    let scope = context.current_class_name();
-                    let native = codebase.get_declaring_property_class(class, dollar.as_bytes());
                     // ClassReflection::getInstanceProperty(): a native property the scope cannot read leaves the
                     // read to the extensions' magic property (a relation `changes` beside Model's protected
                     // `$changes`)
-                    let readable = native.is_some_and(|d| {
-                        (codebase.get_class_like(d.as_bytes()))
-                            .and_then(|k| k.properties.get(&Word::new(dollar.as_bytes())))
-                            .is_some_and(|p| match p.read_visibility {
-                                Visibility::Public => true,
-                                Visibility::Private => scope.is_some_and(|s| {
-                                    s.as_bytes().eq_ignore_ascii_case(d.as_bytes())
-                                }),
-                                Visibility::Protected => scope.is_some_and(|s| {
-                                    codebase.is_instance_of(s.as_bytes(), d.as_bytes())
-                                        || codebase.is_instance_of(d.as_bytes(), s.as_bytes())
-                                }),
-                            })
+                    let scope = context.current_class_name();
+                    let declared = reads_native_property(
+                        context.codebase(),
+                        class,
+                        dollar.as_bytes(),
+                        scope.as_ref().map(Word::as_bytes),
+                    ) || context.codebase().get_class_like(class).is_some_and(|c| {
+                        c.magic_property_ids
+                            .contains_key(&Word::new(dollar.as_bytes()))
                     });
-                    let declared = readable
-                        || (codebase.get_class_like(class)).is_some_and(|c| {
-                            c.magic_property_ids
-                                .contains_key(&Word::new(dollar.as_bytes()))
-                        });
+                    // with no extension answering, PHPStan falls back to the native property the scope can't read
+                    let native = context
+                        .codebase()
+                        .get_declaring_property(class, dollar.as_bytes())
+                        .is_some();
                     let column = self
                         .models
                         .get(&n.name.as_str_lossy().to_ascii_lowercase())
@@ -1155,7 +1183,7 @@ impl ExpressionHook for ModelAttributes {
                         {
                             match collections::relation_property(context.codebase(), n, &name) {
                                 Some(ty) => ty,
-                                None if native.is_none()
+                                None if !native
                                     && n.intersection_types.is_none()
                                     && context.get_expression_type(expr).is_some_and(|t| t.is_mixed())
                                     && !context.block_context().flags.inside_assignment()

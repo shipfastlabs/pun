@@ -1,0 +1,118 @@
+{
+    "test": "Type/PunProtectedPropertyFollowupTest",
+    "configs": [
+        "tests/Type/data/config-with-pun-protected-property-followup.neon"
+    ],
+    "cases": [
+        {
+            "file": "tests/Type/data/pun-protected-property-followup.php",
+            "declares": [
+                "punprotectedpropertyfollowup\\abstractitems",
+                "punprotectedpropertyfollowup\\aliaseditems",
+                "punprotectedpropertyfollowup\\aliaseditemschild",
+                "punprotectedpropertyfollowup\\aliaseditemsuser",
+                "punprotectedpropertyfollowup\\arrayitems",
+                "punprotectedpropertyfollowup\\change",
+                "punprotectedpropertyfollowup\\changeset",
+                "punprotectedpropertyfollowup\\child",
+                "punprotectedpropertyfollowup\\concreteitems",
+                "punprotectedpropertyfollowup\\concreteitemschild",
+                "punprotectedpropertyfollowup\\genericitems",
+                "punprotectedpropertyfollowup\\genericitemschild",
+                "punprotectedpropertyfollowup\\genericitemsmiddle",
+                "punprotectedpropertyfollowup\\genericitemsuser",
+                "punprotectedpropertyfollowup\\grand",
+                "punprotectedpropertyfollowup\\granditems",
+                "punprotectedpropertyfollowup\\granditemschild",
+                "punprotectedpropertyfollowup\\granditemsuser",
+                "punprotectedpropertyfollowup\\handlerschild",
+                "punprotectedpropertyfollowup\\handlersuser",
+                "punprotectedpropertyfollowup\\holder",
+                "punprotectedpropertyfollowup\\innerhandlers",
+                "punprotectedpropertyfollowup\\intitems",
+                "punprotectedpropertyfollowup\\items",
+                "punprotectedpropertyfollowup\\itemschild",
+                "punprotectedpropertyfollowup\\itemsgrandchild",
+                "punprotectedpropertyfollowup\\itemsparent",
+                "punprotectedpropertyfollowup\\module",
+                "punprotectedpropertyfollowup\\narroweditems",
+                "punprotectedpropertyfollowup\\narroweditemschild",
+                "punprotectedpropertyfollowup\\narrowitems",
+                "punprotectedpropertyfollowup\\narrowtraituser",
+                "punprotectedpropertyfollowup\\narrowtraituserchild",
+                "punprotectedpropertyfollowup\\nativeitems",
+                "punprotectedpropertyfollowup\\notmodel",
+                "punprotectedpropertyfollowup\\openmodule",
+                "punprotectedpropertyfollowup\\outerhandlers",
+                "punprotectedpropertyfollowup\\parented",
+                "punprotectedpropertyfollowup\\reads",
+                "punprotectedpropertyfollowup\\secret",
+                "punprotectedpropertyfollowup\\secretmodel",
+                "punprotectedpropertyfollowup\\selfitems",
+                "punprotectedpropertyfollowup\\selfitemsuser",
+                "punprotectedpropertyfollowup\\subholder",
+                "punprotectedpropertyfollowup\\traititems",
+                "punprotectedpropertyfollowup\\traititemschild",
+                "punprotectedpropertyfollowup\\wideitems",
+                "punprotectedpropertyfollowup\\widetraititems",
+                "punprotectedpropertyfollowup\\widetraituser",
+                "punprotectedpropertyfollowup\\wrapped",
+                "punprotectedpropertyfollowup\\wrappeditems",
+                "punprotectedpropertyfollowup\\wrappedmodel"
+            ],
+            "asserts": [
+                112
+            ],
+            "errors": [
+                {
+                    "line": 47,
+                    "identifier": "property.protected",
+                    "message": "Access to protected property PunProtectedPropertyFollowup\\ChangeSet|PunProtectedPropertyFollowup\\Module::$changes.",
+                    "tip": null
+                },
+                {
+                    "line": 48,
+                    "identifier": "property.protected",
+                    "message": "Access to protected property PunProtectedPropertyFollowup\\ChangeSet|PunProtectedPropertyFollowup\\Module::$visible.",
+                    "tip": null
+                },
+                {
+                    "line": 66,
+                    "identifier": "argument.type",
+                    "message": "Parameter #1 $shape of method PunProtectedPropertyFollowup\\Reads::fillableShape() expects object{fillable: array<int, string>}, PunProtectedPropertyFollowup\\Module given.",
+                    "tip": "Property Illuminate\\Database\\Eloquent\\Model::$fillable is not public."
+                },
+                {
+                    "line": 67,
+                    "identifier": "argument.type",
+                    "message": "Parameter #1 $shape of method PunProtectedPropertyFollowup\\Reads::code() expects object{code: string}, PunProtectedPropertyFollowup\\NotModel given.",
+                    "tip": "Property PunProtectedPropertyFollowup\\NotModel::$code is not public."
+                },
+                {
+                    "line": 125,
+                    "identifier": "property.private",
+                    "message": "Access to private property PunProtectedPropertyFollowup\\Holder::$secret.",
+                    "tip": null
+                },
+                {
+                    "line": 172,
+                    "identifier": "property.phpDocType",
+                    "message": "PHPDoc type list<string> of property PunProtectedPropertyFollowup\\ItemsGrandChild::$items is not covariant with PHPDoc type list<int> of overridden property PunProtectedPropertyFollowup\\ItemsParent::$items.",
+                    "tip": "You can fix 3rd party PHPDoc types with stub files:\n   https://phpstan.org/user-guide/stub-files"
+                },
+                {
+                    "line": 195,
+                    "identifier": "property.phpDocType",
+                    "message": "PHPDoc type list<string> of property PunProtectedPropertyFollowup\\TraitItemsChild::$items is not covariant with PHPDoc type list<int> of overridden property PunProtectedPropertyFollowup\\NativeItems::$items.",
+                    "tip": "You can fix 3rd party PHPDoc types with stub files:\n   https://phpstan.org/user-guide/stub-files"
+                },
+                {
+                    "line": 218,
+                    "identifier": "property.phpDocType",
+                    "message": "PHPDoc type list<string> of property PunProtectedPropertyFollowup\\ConcreteItemsChild::$items is not covariant with PHPDoc type list<int> of overridden property PunProtectedPropertyFollowup\\ConcreteItems::$items.",
+                    "tip": "You can fix 3rd party PHPDoc types with stub files:\n   https://phpstan.org/user-guide/stub-files"
+                }
+            ]
+        }
+    ]
+}

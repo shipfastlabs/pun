@@ -689,20 +689,10 @@ pub(super) fn can_call(
     declaring: &str,
     visibility: Visibility,
 ) -> bool {
-    let Some(scope) = scope else {
-        return visibility == Visibility::Public;
-    };
-    match visibility {
-        Visibility::Public => true,
-        Visibility::Private => scope
-            .name
-            .as_bytes()
-            .eq_ignore_ascii_case(declaring.as_bytes()),
-        Visibility::Protected => {
-            c.codebase
-                .is_instance_of(scope.name.as_bytes(), declaring.as_bytes())
-                || c.codebase
-                    .is_instance_of(declaring.as_bytes(), scope.name.as_bytes())
-        }
-    }
+    crate::codebase::is_visible(
+        c.codebase,
+        scope.map(|s| s.name.as_bytes()),
+        declaring.as_bytes(),
+        visibility,
+    )
 }
