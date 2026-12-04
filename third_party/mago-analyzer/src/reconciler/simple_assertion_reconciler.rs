@@ -54,6 +54,7 @@ use mago_codex::ttype::get_string_with_props;
 use mago_codex::ttype::get_union_from_integer;
 use mago_codex::ttype::intersect_union_types;
 use mago_codex::ttype::shared::EMPTY_STRING_ATOMIC;
+use mago_codex::ttype::shared::MIXED_CALLABLE_ATOMIC;
 use mago_codex::ttype::shared::MIXED_KEYED_ARRAY_ATOMIC;
 use mago_codex::ttype::union::TUnion;
 use mago_codex::ttype::wrap_atomic;
@@ -273,7 +274,7 @@ where
                     span,
                     assertion.has_equality(),
                     str.has_non_empty_accessory(),
-                    str.is_truthy,
+                    str.has_non_falsy_accessory(),
                     str.is_numeric,
                     str.is_callable,
                     str.casing,
@@ -1321,7 +1322,7 @@ where
                 }
 
                 if (is_numeric && !existing_string.is_numeric)
-                    || (is_truthy && !existing_string.is_truthy)
+                    || ((is_truthy || is_callable) && !existing_string.is_truthy)
                     || (is_non_empty && !existing_string.is_non_empty)
                 {
                     did_remove_type = true;
@@ -1329,7 +1330,7 @@ where
 
                 let mut narrowed = get_string_with_props(
                     is_numeric || existing_string.is_numeric,
-                    is_truthy || existing_string.is_truthy,
+                    is_truthy || existing_string.has_non_falsy_accessory(),
                     is_non_empty || existing_string.has_non_empty_accessory(),
                     is_callable || existing_string.is_callable,
                     casing.intersect(existing_string.casing),
@@ -1386,12 +1387,23 @@ where
                 acceptable_types.push(atomic.clone());
                 did_remove_type = true;
             }
+            TAtomic::Callable(_) if atomic == &*MIXED_CALLABLE_ATOMIC => {
+                // Pun: PHPStan intersects a plain `callable` with `string` into `callable-string`.
+                did_remove_type = true;
+                acceptable_types.push(TAtomic::Scalar(TScalar::String(TString::general_with_props(
+                    is_numeric,
+                    is_truthy,
+                    is_non_empty,
+                    true,
+                    casing,
+                ))));
+            }
             TAtomic::Callable(callable) => {
                 did_remove_type = true;
 
                 if !callable.is_closure() {
                     let mut intersection = TDerivedIntersection::new(TUnion::from_atomic(
-                        get_string_with_props(is_numeric, true, true, true, casing).get_single_owned(),
+                        get_string_with_props(is_numeric, is_truthy, is_non_empty, true, casing).get_single_owned(),
                     ));
                     intersection.add_intersection_type(atomic.clone());
                     acceptable_types.push(TAtomic::Derived(TDerived::Intersection(intersection)));

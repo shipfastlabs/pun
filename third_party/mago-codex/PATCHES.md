@@ -1548,3 +1548,31 @@ object, so in `Box<Box<Row>>` the inner `Box` was skipped and its `Row` alias st
 guard now applies only when the expander fills in template defaults or required types, the two ways a class can
 recur into itself; written type parameters form a finite tree, and aliases inside them keep their own guard
 (shipfastlabs/pun#279). `crates/pun-analyse/tests/fixtures/nested-generic-aliases` covers it against PHPStan 2.3.5.
+
+## Callable strings from `string&callable` and their explicit accessories
+
+`ttype/builder.rs` `intersect_unions()`: `string&callable` and `callable&string` (also with `non-empty-string` or
+`non-falsy-string`) are `callable-string`, as
+[`TypeCombinator::intersect()`](https://github.com/phpstan/phpstan-src/blob/95d9e8b0578ebf75439a3744a845ef25417028fa/src/Type/TypeCombinator.php)
+gives the string the callable accessory. Upstream could not intersect a string with a `callable`, so the PHPDoc type
+was dropped for the native `string`. Only the plain `callable` qualifies; a callable with a signature keeps the
+previous behavior. `lowercase-callable-string` and `uppercase-callable-string` are a `TypeError`: PHPStan's
+TypeNodeResolver does not know them, so it reports `parameter.unresolvableType` and keeps the native type.
+
+`ttype/atomic/scalar/string.rs`: a callable string is still non-empty and truthy, but `is_truthy_implied` (with
+`is_non_empty_implied`, as for numeric strings) records that callability supplies the guarantee.
+`has_non_falsy_accessory()` and `has_non_empty_accessory()` then tell `callable-string` from
+`callable-string&non-empty-string` and `callable-string&non-falsy-string`; `intersect()`, `as_callable()` and
+`get_id()` keep the explicit accessory, as PHPStan's description does. `TString::new()` derives truthiness from
+`is_callable`, so `callable_with_casing()` passes no explicit accessory. The external protocol encodes the new flag as
+bit 5. `ttype/mod.rs` `get_string_with_props()` returns the shared callable atomics only without an explicit
+accessory, so a narrowed `callable-string&non-empty-string` keeps it.
+
+`ttype/combiner.rs` `combine_string_scalars()`: PHPStan's `CallableType` answers maybe to `isNonEmptyString()` and
+`isNonFalsyString()`, so a callable string joins a string with an explicit accessory only when it carries that
+accessory too. `callable-string|callable-string&non-falsy-string` is `callable-string` in either order, and
+`callable-string|non-empty-string` keeps both members. The comparator still uses the implied guarantees, because
+PHPStan accepts a `callable-string` argument for a `callable-string&non-empty-string` parameter. `get_id()` gives a
+literal-origin callable string its own id (`callable-string&literal-string`); it used to share
+`truthy-literal-string` with `literal-string&non-falsy-string`, so the combiner kept only one of the two.
+`crates/pun-analyse/tests/callable_string_intersections.rs` covers it against PHPStan 2.3.5 at level 9.

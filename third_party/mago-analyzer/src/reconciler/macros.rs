@@ -68,7 +68,7 @@ macro_rules! intersect_simple {
                     did_remove_type = true;
 
                     if !callable.is_closure() {
-                        let sample_string = get_string_with_props(false, true, true, true, TStringCasing::Unspecified).get_single_owned();
+                        let sample_string = get_string_with_props(false, false, false, true, TStringCasing::Unspecified).get_single_owned();
                         if matches!(&sample_string, $( $subtype_pattern )|+ $( if $subtype_guard )?) {
                             let mut intersection = TDerivedIntersection::new(TUnion::from_atomic(sample_string));
                             intersection.add_intersection_type(atomic.clone());

@@ -1734,6 +1734,7 @@ fn encode_scalar_snapshot<'type_info>(
             flags |= u8::from(string.is_non_empty) << 2;
             flags |= u8::from(string.is_callable) << 3;
             flags |= u8::from(string.is_non_empty_implied) << 4;
+            flags |= u8::from(string.is_truthy_implied) << 5;
             writer.write_u8(flags);
             writer.write_u8(match string.casing {
                 TStringCasing::Unspecified => 0,
@@ -2848,7 +2849,7 @@ fn decode_complete_scalar(reader: &mut PayloadReader<'_>, depth: usize) -> Resul
             TScalar::String(TString::new(
                 literal,
                 flags & (1 << 0) != 0,
-                flags & (1 << 1) != 0,
+                flags & (1 << 1) != 0 && flags & (1 << 5) == 0,
                 flags & (1 << 2) != 0 && flags & (1 << 4) == 0,
                 flags & (1 << 3) != 0,
                 casing,
@@ -3463,6 +3464,10 @@ pub(super) mod testing {
                 (TString::general_with_props(false, false, false, false, casing), 0, 0),
                 (TString::unspecified_literal_with_props(true, false, true, false, casing), 1, 5),
                 (TString::general_with_props(true, false, false, false, casing), 0, 21),
+                // Pun: callability implies non-empty (bit 4) and non-falsy (bit 5) unless explicit.
+                (TString::general_with_props(false, false, false, true, casing), 0, 62),
+                (TString::general_with_props(false, false, true, true, casing), 0, 46),
+                (TString::general_with_props(false, true, false, true, casing), 0, 30),
             ] {
                 let scalar = TScalar::String(string);
                 let mut writer = PayloadWriter::new();

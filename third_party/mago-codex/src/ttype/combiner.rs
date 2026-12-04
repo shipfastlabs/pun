@@ -1778,13 +1778,28 @@ fn has_array_or_derived_types(combination: &TypeCombination) -> bool {
         || !combination.derived_types.is_empty()
 }
 
+/// Pun: PHPStan's callable accessory does not imply non-empty-string or non-falsy-string (`CallableType` answers
+/// maybe), so a callable input joins a container's explicit accessory only when it carries that accessory itself.
+/// The comparator keeps the implied guarantees, because PHPStan accepts a `callable-string` argument there.
+fn callable_accessories_contain(container: &TString, input: &TString) -> bool {
+    !input.is_callable
+        || ((!container.has_non_falsy_accessory() || input.has_non_falsy_accessory())
+            && (!container.has_non_empty_accessory()
+                || input.has_non_empty_accessory()
+                || input.has_non_falsy_accessory()))
+}
+
 fn combine_string_scalars(left: TString, right: TString, codebase: &CodebaseMetadata) -> Option<TString> {
     let left_atomic = TAtomic::Scalar(TScalar::String(left));
     let right_atomic = TAtomic::Scalar(TScalar::String(right));
-    if atomic_comparator::is_contained_by(codebase, &left_atomic, &right_atomic, false, &mut ComparisonResult::new()) {
+    if callable_accessories_contain(&right, &left)
+        && atomic_comparator::is_contained_by(codebase, &left_atomic, &right_atomic, false, &mut ComparisonResult::new())
+    {
         return Some(right);
     }
-    if atomic_comparator::is_contained_by(codebase, &right_atomic, &left_atomic, false, &mut ComparisonResult::new()) {
+    if callable_accessories_contain(&left, &right)
+        && atomic_comparator::is_contained_by(codebase, &right_atomic, &left_atomic, false, &mut ComparisonResult::new())
+    {
         return Some(left);
     }
 

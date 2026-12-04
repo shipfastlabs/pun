@@ -4930,3 +4930,16 @@ if ($isFallback) { $stored = 60; }` still tied `$isFallback` to `$stored === nul
 { return 0; }` `! $isFallback` was reported as always true (shipfastlabs/pun#262). PHPStan's
 `MutatingScope::assignVariable()` drops a conditional expression that depends on the assigned variable.
 `crates/pun-analyse/tests/reassigned_dependency.rs` covers it against PHPStan 2.3.5.
+
+## `is_string()` of a plain `callable`
+
+`reconciler/simple_assertion_reconciler.rs` `intersect_string()`: a plain `callable` narrowed by `is_string()` is
+`callable-string`, as PHPStan's `TypeCombinator::intersect()` of `callable` and `string` gives, so `(bool) $callable`
+is `true`. Upstream gave a derived `string&callable` intersection, which Pun describes as `mixed`. A callable with a
+signature keeps the derived intersection. A string assertion passes only an explicit non-falsy accessory
+(`has_non_falsy_accessory()`), so `is_callable()` of a string gives `callable-string`, not
+`callable-string&non-falsy-string`; the `did_remove_type` check counts a callable assertion as truthy, since the
+assertion no longer passes the implied guarantee. `reconciler/macros.rs` builds its sample callable string without
+an explicit accessory. `external/protocol.rs` encodes `TString::is_truthy_implied` as flag bit 5 and decodes it, so
+a callable string round-trips.
+`crates/pun-analyse/tests/callable_string_intersections.rs` covers it against PHPStan 2.3.5 at level 9.

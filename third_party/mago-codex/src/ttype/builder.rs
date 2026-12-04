@@ -40,9 +40,9 @@ use crate::ttype::atomic::reference::*;
 use crate::ttype::atomic::scalar::TScalar;
 use crate::ttype::atomic::scalar::class_like_string::*;
 use crate::ttype::atomic::scalar::int::TInteger;
-use crate::ttype::atomic::scalar::string::TStringCasing;
 use crate::ttype::error::TypeError;
 use crate::ttype::resolution::TypeResolutionContext;
+use crate::ttype::shared::MIXED_CALLABLE_ATOMIC;
 use crate::ttype::template::GenericTemplate;
 use crate::ttype::template::variance::Variance;
 use crate::ttype::union::TUnion;
@@ -547,8 +547,15 @@ pub fn get_union_from_type(
             wrap_atomic(TAtomic::Object(TObject::Named(TNamedObject::new(word("Stringable")))))
         }
         Type::CallableString(_) => get_callable_string(),
-        Type::LowercaseCallableString(_) => get_string_with_props(false, false, false, true, TStringCasing::Lowercase),
-        Type::UppercaseCallableString(_) => get_string_with_props(false, false, false, true, TStringCasing::Uppercase),
+        // Pun: PHPStan's TypeNodeResolver has no `lowercase-callable-string` or `uppercase-callable-string`, so the
+        // PHPDoc type is unresolvable and the native type stays.
+        Type::LowercaseCallableString(_) | Type::UppercaseCallableString(_) => {
+            return Err(TypeError::InvalidType(
+                ttype.to_string(),
+                "PHPStan does not resolve this type".to_string(),
+                ttype.span(),
+            ));
+        }
         Type::NumericString(_) => get_numeric_string(),
         Type::NonEmptyString(_) => get_non_empty_string(),
         Type::TruthyString(_) | Type::NonFalsyString(_) => get_truthy_string(),
@@ -843,6 +850,11 @@ fn intersect_unions(left: TUnion, right: TUnion, ttype: &Type<'_>) -> Result<TUn
                 continue;
             }
 
+            if let Some(string) = callable_string_from_intersection(&left_type, right_type) {
+                intersection_types.push(string);
+                continue;
+            }
+
             if let Some(open_shape) = open_shape_from_intersection(&left_type, right_type) {
                 intersection_types.push(open_shape);
                 continue;
@@ -887,6 +899,19 @@ fn intersect_unions(left: TUnion, right: TUnion, ttype: &Type<'_>) -> Result<TUn
     }
 
     Ok(TUnion::from_vec(intersection_types))
+}
+
+/// Pun: PHPStan's `TypeCombinator::intersect()` gives `string&callable` the callable accessory, so it is
+/// `callable-string`. A callable with a signature stays out, as PHPStan keeps that intersection.
+fn callable_string_from_intersection(left: &TAtomic, right: &TAtomic) -> Option<TAtomic> {
+    let ((TAtomic::Scalar(TScalar::String(string)), callable) | (callable, TAtomic::Scalar(TScalar::String(string)))) =
+        (left, right)
+    else {
+        return None;
+    };
+
+    (string.literal.is_none() && callable == &*MIXED_CALLABLE_ATOMIC)
+        .then(|| TAtomic::Scalar(TScalar::String(string.as_callable())))
 }
 
 /// `array{a: T}&array<K, V>` is the older spelling of the open shape `array{a: T, ...<K, V>}`.
