@@ -318,7 +318,14 @@ fn ordinary_selectors_still_validate_and_actual_partial_application_keeps_its_ow
             1,
             "ordinary calls still reject integer selectors"
         );
-        assert!(result.issues.iter().any(|issue| issue.code.as_deref() == Some(IssueCode::NonExistentProperty.as_str())), "{:?}", result.issues);
+        // PropertyFetchHandler resolves a name without constant strings to no property, so `{$name}` with
+        // `$name = 123` reads `mixed` and looks up no `$123` (the oracle reports nothing on line 7).
+        assert!(
+            !result.issues.iter().any(|issue| issue.code.as_deref()
+                == Some(IssueCode::NonExistentProperty.as_str())),
+            "{:?}",
+            result.issues
+        );
         let oracle: Value = serde_json::from_str(SELECTOR_ORACLE).unwrap();
         for row in oracle["types"].as_array().unwrap() {
             let span = Span::new(
@@ -341,7 +348,8 @@ fn ordinary_selectors_still_validate_and_actual_partial_application_keeps_its_ow
                 .filter(|issue| issue.code.as_deref()
                     == Some(IssueCode::InvalidMemberSelector.as_str()))
                 .count(),
-            1
+            3,
+            "the integer name and the null arm of each nullable name"
         );
         for (expression, expected) in [
             (
@@ -355,6 +363,16 @@ fn ordinary_selectors_still_validate_and_actual_partial_application_keeps_its_ow
             (
                 "$receiver->{$name}(?)",
                 json!({"kind": "value", "type": "never"}),
+            ),
+            // A name that is a constant string or null: the partial application resolves the constant name, as
+            // before this branch's PHPStan rule for dynamic calls (which needs every member to be a constant string).
+            (
+                "$receiver->{$nullable}(?, 1)",
+                json!({"kind": "signature", "parameters": ["string"], "return": "int"}),
+            ),
+            (
+                "PartialTarget::{$counter}(?)",
+                json!({"kind": "signature", "parameters": ["int"], "return": "int"}),
             ),
         ] {
             let start = std::str::from_utf8(source)

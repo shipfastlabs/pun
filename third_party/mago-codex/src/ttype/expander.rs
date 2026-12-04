@@ -487,6 +487,22 @@ pub(crate) fn expand_atomic(
         }
         TAtomic::GenericParameter(parameter) => {
             expand_shared_union(codebase, &mut parameter.constraint, options);
+            // Pun: a template's intersection members expand too, so `T&Foo::class` keeps the literal class string
+            // PHPStan's TemplateIntersectionType reads as the constant string 'Foo'. PHPStan resolves the `::class`
+            // of a class it does not know to no member, leaving `T`.
+            if let Some(types) = parameter.intersection_types.as_mut() {
+                types.retain(|ty| !is_unknown_class_reference(ty, codebase, options));
+                for ty in types.iter_mut() {
+                    let mut expanded = TUnion::from_atomic(ty.clone());
+                    expand_union(codebase, &mut expanded, options);
+                    if expanded.types.len() == 1 {
+                        *ty = expanded.types.into_owned().remove(0);
+                    }
+                }
+                if types.is_empty() {
+                    parameter.intersection_types = None;
+                }
+            }
         }
         TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::OfType { constraint, .. })) => {
             let mut atomic_return_type_parts = vec![];
@@ -667,6 +683,50 @@ fn expand_deferred_derived(derived: &mut TDerived, codebase: &CodebaseMetadata, 
     }
 }
 
+/// Resolves the `self`, `static`, `$this` and `parent` of a class member reference to a class name.
+fn resolve_reference_class_name(
+    class_like_name: Word,
+    codebase: &CodebaseMetadata,
+    options: &TypeExpansionOptions,
+) -> Word {
+    let name_lc = class_like_name.to_ascii_lowercase();
+    match name_lc.as_bytes() {
+        b"self" => options.self_class.unwrap_or(class_like_name),
+        b"static" | b"$this" => {
+            if let StaticClassType::Exact(name) | StaticClassType::Name(name) = &options.static_class_type {
+                *name
+            } else {
+                options.self_class.unwrap_or(class_like_name)
+            }
+        }
+        b"parent" => {
+            if let Some(self_class) = options.self_class
+                && let Some(class_metadata) = codebase.get_class_like_by_name(self_class)
+                && let Some(parent) = class_metadata.direct_parent_class
+            {
+                parent
+            } else {
+                class_like_name
+            }
+        }
+        _ => class_like_name,
+    }
+}
+
+/// Whether `ty` is `Foo::class` for a class the codebase does not know.
+fn is_unknown_class_reference(ty: &TAtomic, codebase: &CodebaseMetadata, options: &TypeExpansionOptions) -> bool {
+    let TAtomic::Reference(TReference::Member {
+        class_like_name,
+        member_selector: TReferenceMemberSelector::Identifier(member),
+    }) = ty
+    else {
+        return false;
+    };
+
+    member.as_bytes().eq_ignore_ascii_case(b"class")
+        && codebase.get_class_like_by_name(resolve_reference_class_name(*class_like_name, codebase, options)).is_none()
+}
+
 fn expand_derived_intersection(
     intersection: &TDerivedIntersection,
     codebase: &CodebaseMetadata,
@@ -712,31 +772,7 @@ fn resolve_array_key(key: ArrayKey, codebase: &CodebaseMetadata, options: &TypeE
         return key;
     };
 
-    // Resolve self/static/this/parent to the actual class name
-    let resolved_class_name = {
-        let name_lc = class_like_name.to_ascii_lowercase();
-        match name_lc.as_bytes() {
-            b"self" => options.self_class.unwrap_or(class_like_name),
-            b"static" | b"$this" => {
-                if let StaticClassType::Exact(name) | StaticClassType::Name(name) = &options.static_class_type {
-                    *name
-                } else {
-                    options.self_class.unwrap_or(class_like_name)
-                }
-            }
-            b"parent" => {
-                if let Some(self_class) = options.self_class
-                    && let Some(class_metadata) = codebase.get_class_like_by_name(self_class)
-                    && let Some(parent) = class_metadata.direct_parent_class
-                {
-                    parent
-                } else {
-                    class_like_name
-                }
-            }
-            _ => class_like_name,
-        }
-    };
+    let resolved_class_name = resolve_reference_class_name(class_like_name, codebase, options);
 
     let Some(class_like) = codebase.get_class_like_by_name(resolved_class_name) else {
         return ArrayKey::ClassLikeConstant { class_like_name, constant_name };
@@ -787,19 +823,14 @@ fn expand_member_reference(
 ) {
     // The referenced value selects its own raw or declaration policy, independently of its caller.
     let options = &TypeExpansionOptions { preserve_initializer_object_identity: false, ..options.clone() };
-    let class_like_name = if class_like_name.as_bytes().eq_ignore_ascii_case(b"parent") {
-        options
-            .self_class
-            .and_then(|name| codebase.get_class_like_by_name(name))
-            .and_then(|metadata| metadata.direct_parent_class)
-            .unwrap_or(class_like_name)
-    } else {
-        class_like_name
-    };
+    let class_like_name = resolve_reference_class_name(class_like_name, codebase, options);
 
     if let TReferenceMemberSelector::Identifier(member_name) = member_selector
         && member_name.as_bytes().eq_ignore_ascii_case(b"class")
     {
+        // Pun: PHPStan builds the class string from the declared name (TypeNodeResolver::resolveConstTypeNode()).
+        let class_like_name =
+            codebase.get_class_like_by_name(class_like_name).map_or(class_like_name, |metadata| metadata.original_name);
         new_return_type_parts.push(TAtomic::Scalar(TScalar::literal_class_string(class_like_name)));
         return;
     }

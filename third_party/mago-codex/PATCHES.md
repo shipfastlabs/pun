@@ -1548,3 +1548,36 @@ object, so in `Box<Box<Row>>` the inner `Box` was skipped and its `Row` alias st
 guard now applies only when the expander fills in template defaults or required types, the two ways a class can
 recur into itself; written type parameters form a finite tree, and aliases inside them keep their own guard
 (shipfastlabs/pun#279). `crates/pun-analyse/tests/fixtures/nested-generic-aliases` covers it against PHPStan 2.3.5.
+
+## Benevolent union string members
+
+`ttype/atomic/mod.rs` adds `TAtomic::is_benevolent_string_member()`: whether a member of a benevolent union is a
+string by PHPStan's `isString()->yes()`, the test `BenevolentUnionType::pickFromTypes()` vetoes a member without
+constant values by. `string`, `class-string`, `scalar`, `numeric` and `array-key` members count (PHPStan flattens the
+last three with a string member), and a template counts when every member of its bound is a string, through bounds
+that are templates; any atom counts when one of its intersection types does (`T&string`, as
+IntersectionType::isString() is yes when a member is). mago-analyzer's `observations::constant_strings()` and pun-analyse's `str_repeat()` return-type
+extension use it (shipfastlabs/pun#34; `crates/pun-analyse/tests/fixtures/instance-property-reads` covers both against
+PHPStan 2.3.5).
+
+## Template intersection members
+
+`ttype/expander.rs` expands the intersection members of a template parameter, not only its bound, as it already does
+for a deferred intersection. `@param T&Foo::class $name` kept `Foo::class` as an unexpanded member reference, which no
+name lookup reads; it is now the literal class string `'Foo'`, PHPStan's `'Foo'&T of string`. A `::class` of a class
+the codebase does not know is dropped, as PHPStan resolves it to no member and leaves `T of string`.
+
+`self`, `static`, `$this` and `parent` of a member reference resolve through one function,
+`resolve_reference_class_name()`, which `resolve_array_key()`, `expand_member_reference()` and that drop share, so
+`T&parent::class` is the parent's class string rather than a dropped unknown class. A `::class` takes the class's
+declared name, as PHPStan's TypeNodeResolver builds it: `\stdclass::class` is `'stdClass'`.
+
+`ttype/builder.rs` reads a `static::class` member of an intersection as `class-string<static>`
+(`get_intersection_member_union()`), the type PHPStan's TypeNodeResolver gives it and the scanner gives
+`static::class` in code, where it otherwise resolves `static` to the declaring class. A template's intersection with
+it has no constant string in a class that is not final, so `T&static::class` reads `mixed`, still counts as a string
+(a `__benevolent` union keeps it) and satisfies `class-string`; `T&self::class` is the class's literal, as in PHPStan.
+Not changed: in a final class PHPStan reads `T&static::class` as the literal, where Pun keeps the class string; a
+plain `@param static::class` stays the declaring class's literal (PHPStan: `class-string<static>` in a class that is
+not final); and a trait's `static::class` is not re-read for each class that uses it, as PHPStan's FileTypeMapper does.
+`crates/pun-analyse/tests/fixtures/instance-property-reads` covers these cases against PHPStan 2.3.5.
