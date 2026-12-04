@@ -4930,3 +4930,34 @@ if ($isFallback) { $stored = 60; }` still tied `$isFallback` to `$stored === nul
 { return 0; }` `! $isFallback` was reported as always true (shipfastlabs/pun#262). PHPStan's
 `MutatingScope::assignVariable()` drops a conditional expression that depends on the assigned variable.
 `crates/pun-analyse/tests/reassigned_dependency.rs` covers it against PHPStan 2.3.5.
+
+## A `@property` tag over a real property
+
+`resolver/property.rs` `resolve_declared_property()` and `DeclaredProperty::declared_type_impl()`: a `@property*` tag
+applies to a real, reachable property of the same name as PHPStan's
+[`PhpClassReflectionExtension`](https://github.com/phpstan/phpstan-src/blob/95d9e8b0578ebf75439a3744a845ef25417028fa/src/Reflection/Php/PhpClassReflectionExtension.php#L481)
+and [`PhpPropertyReflection`](https://github.com/phpstan/phpstan-src/blob/95d9e8b0578ebf75439a3744a845ef25417028fa/src/Reflection/Php/PhpPropertyReflection.php#L109)
+apply it. The tag and the class it counts as declared by come from one walk, a port of
+`AnnotationsPropertiesClassReflectionExtension::findClassReflectionWithProperty()` (`find_annotation()`): the class's
+own tags, then its traits in `use` order (a tag on a trait counts as declared by the class-like that uses it), then
+its parent, then its interfaces; upstream took the tag from `magic_property_ids`, which the populator fills visiting
+traits in hash order. The tag applies only when its declaring class is at least as close to the accessed class as
+the property's declaration, by `ClassReflection::getClassHierarchyDistances()` (`class_hierarchy()`, over
+`collect_traits()`, which stops at a cyclic hierarchy), and not when a non-public property is accessed inside its
+declaring class. A property from a trait counts at the trait, as `findPropertyTrait()` does, or, when an ancestor
+already uses the trait, at the ancestor closest to the root that uses it, which PHP keeps as the declaring class; the
+scope is compared with the class that uses the trait. Upstream applied any tag, so `Base`'s `@property 'base' $p`
+overrode `Child`'s own `/** @var 'child' */ public string $p`. The tag's readable type governs reads when it fits the
+native type (mixed when there is none); otherwise the native type and the tag are decided as
+`TypehintHelper::decideType()` decides a native type and its PHPDoc: null is removed from the tag when the native type
+cannot hold it, a tag that still does not fit gives way to the native type (`fits_native()`, which also rejects an
+integer where only a float is native), and a native union adds back each member that cannot overlap the result
+(`add_native_union_members()`: `@property Narrow|null` over `public Wide|Other $p` reads as `Narrow|Other`). A `@property-write` tag alone reads as `never`. A
+`@property-write` type that differs from the readable type governs writes as it is, unless it is `never`; otherwise
+writes take the read type. Not ported: which trait a property comes from as BetterReflection merges it (parent first,
+then traits in `use` order with aliases resolved, the innermost declaring trait) and `ObjectType`'s second resolution
+on the ancestor that declares the result, so a trait an ancestor also uses, two traits declaring the property, or a
+trait used through `class_alias()` can still apply a tag PHPStan does not, or the reverse; and, in the union step, an
+`iterable` member next to a class tag that is not iterable (the comparator lets `iterable` overlap any non-final
+class) and a tag naming a `@phpstan-type` alias, compared before it is expanded.
+`crates/pun-analyse/tests/property_annotation_over_real.rs` covers it against PHPStan 2.3.5.

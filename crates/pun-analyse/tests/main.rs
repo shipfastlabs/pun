@@ -202,6 +202,7 @@ mod phpdoc_unions;
 mod pipe_rule;
 mod preg_match_falsey_subject;
 mod project;
+mod property_annotation_over_real;
 mod property_exists_fetch;
 mod property_initialization;
 mod property_initialization_bridge;

@@ -1,0 +1,275 @@
+{
+ "level": 6,
+ "errors": [
+  {
+   "line": 27,
+   "identifier": "property.phpDocType",
+   "message": "PHPDoc tag @var for property App\\Parent1::$x with type App\\Coll<int> is incompatible with native type App\\TaxBreakdown|null.",
+   "tip": null
+  },
+  {
+   "line": 30,
+   "identifier": "property.phpDocType",
+   "message": "PHPDoc tag @var for property App\\Parent1::$v with type App\\Other is not subtype of native type App\\Shape.",
+   "tip": null
+  },
+  {
+   "line": 55,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 76,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 82,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\TaxBreakdown",
+   "tip": null
+  },
+  {
+   "line": 83,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Shape",
+   "tip": null
+  },
+  {
+   "line": 84,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 85,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Other",
+   "tip": null
+  },
+  {
+   "line": 86,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'fixed'",
+   "tip": null
+  },
+  {
+   "line": 88,
+   "identifier": "assign.propertyType",
+   "message": "Property App\\Child1::$p (int) does not accept string.",
+   "tip": null
+  },
+  {
+   "line": 89,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 91,
+   "identifier": "assign.propertyType",
+   "message": "Property App\\Child1::$z (App\\Wide) does not accept App\\Other.",
+   "tip": null
+  },
+  {
+   "line": 92,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *NEVER*",
+   "tip": null
+  },
+  {
+   "line": 94,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: string",
+   "tip": null
+  },
+  {
+   "line": 95,
+   "identifier": "assign.propertyType",
+   "message": "Property App\\Child1::$r (string) does not accept int.",
+   "tip": null
+  },
+  {
+   "line": 156,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'child'",
+   "tip": null
+  },
+  {
+   "line": 157,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'child'",
+   "tip": null
+  },
+  {
+   "line": 158,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 159,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 160,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 161,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 176,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 185,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 224,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 225,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 226,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 227,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 383,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: float",
+   "tip": null
+  },
+  {
+   "line": 384,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 385,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 386,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow|App\\Other",
+   "tip": null
+  },
+  {
+   "line": 387,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 5|string",
+   "tip": null
+  },
+  {
+   "line": 388,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 5|float",
+   "tip": null
+  },
+  {
+   "line": 407,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 408,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 409,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 410,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 411,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'real'",
+   "tip": null
+  },
+  {
+   "line": 412,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 413,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 414,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 415,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  },
+  {
+   "line": 416,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 417,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Wide",
+   "tip": null
+  },
+  {
+   "line": 419,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: App\\Narrow",
+   "tip": null
+  }
+ ]
+}

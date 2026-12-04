@@ -75,6 +75,9 @@ pub struct ClassLikeMetadata {
     pub require_implements: WordSet,
     pub all_parent_classes: WordSet,
     pub used_traits: WordSet,
+    /// Pun: the traits the class-like's own `use` statements name, in declaration order, which `used_traits` loses.
+    #[cfg_attr(feature = "serde", serde(default))]
+    used_trait_order: Vec<Word>,
     #[cfg_attr(feature = "serde", serde(default))]
     declared_ancestry: Option<Box<[DeclaredAncestor]>>,
     pub trait_alias_map: WordMap<Word>,
@@ -237,6 +240,7 @@ impl ClassLikeMetadata {
             template_type_uses_count: WordMap::default(),
             template_types: TemplateTypes::default(),
             used_traits: WordSet::default(),
+            used_trait_order: Vec::new(),
             declared_ancestry: None,
             trait_alias_map: WordMap::default(),
             trait_visibility_map: WordMap::default(),
@@ -365,7 +369,10 @@ impl ClassLikeMetadata {
     /// Adds a single used trait. Returns `true` if the trait was not already present.
     #[inline]
     pub fn add_used_trait(&mut self, trait_name: Word) -> bool {
-        self.used_traits.insert(trait_name)
+        let added = self.used_traits.insert(trait_name);
+        self.used_trait_order.extend(added.then_some(trait_name));
+
+        added
     }
 
     /// Adds multiple used traits.
@@ -392,6 +399,15 @@ impl ClassLikeMetadata {
             self.span,
             MetadataFlags::PURE | origin_flags,
         ))
+    }
+
+    /// Pun: [`Self::direct_trait_names`] in the order the class-like's `use` statements name them, as PHP's
+    /// `ReflectionClass::getTraits()` lists them; a class-like built without its source keeps the unordered set.
+    pub fn direct_trait_names_in_order(&self) -> impl Iterator<Item = Word> + '_ {
+        self.used_trait_order
+            .iter()
+            .copied()
+            .chain(self.direct_trait_names().filter(|_| self.used_trait_order.is_empty()))
     }
 
     pub fn direct_trait_names(&self) -> impl Iterator<Item = Word> + '_ {

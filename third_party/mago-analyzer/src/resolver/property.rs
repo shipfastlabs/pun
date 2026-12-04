@@ -25,8 +25,11 @@ use mago_codex::ttype::expander::StaticClassType;
 use mago_codex::ttype::expander::TypeExpansionOptions;
 use mago_codex::ttype::get_error;
 use mago_codex::ttype::get_mixed;
+use mago_codex::ttype::get_never;
 use mago_codex::ttype::template::TemplateResult;
 use mago_codex::ttype::template::inferred_type_replacer;
+use mago_codex::ttype::add_union_type;
+use mago_codex::ttype::combiner::CombinerOptions;
 use mago_codex::ttype::union::TUnion;
 use mago_reporting::Annotation;
 use mago_reporting::Issue;
@@ -653,9 +656,11 @@ fn is_backing_store_access(object_expr: &Expression, prop_name: Word, block_cont
 /// through a magic `@property`/`@property-read`/`@property-write` annotation.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum DeclaredPropertyKind<'ctx> {
-    /// A real declaration governs the access.  The annotation of the same name on the accessed
-    /// class, when one exists, may refine the declared type (see [`DeclaredProperty::declared_type`]).
-    /// The annotation comes with the class whose docblock carries the tag.
+    /// A real declaration governs the access.  The `@property*` tag of the same name that PHPStan
+    /// finds for the accessed class (on it, a trait or an ancestor), when it applies by
+    /// [`resolve_declared_property`]'s distance rule, gives the declared type (see
+    /// [`DeclaredProperty::declared_type`]). The annotation comes with the class-like whose docblock
+    /// carries the tag.
     Real { annotation: Option<(&'ctx ClassLikeMetadata, &'ctx PropertyMetadata)> },
     /// A magic annotation governs the access, which goes through `__get`/`__set`.
     Magic,
@@ -696,10 +701,11 @@ impl DeclaredProperty<'_> {
         Some(native.type_union.clone())
     }
 
-    /// The type the governing declaration gives the property: for a real declaration whose
-    /// annotation narrows the declared type (a wide inherited `public $db` narrowed by
-    /// `@property` on a subclass), the annotation's type; otherwise the declared type, or
-    /// `mixed` when untyped.  A conflicting (non-narrowing) annotation type is ignored.
+    /// The type the governing declaration gives the property: for a real declaration with an
+    /// annotation, the annotation's readable type when it fits the native type (mixed when there
+    /// is none), otherwise that type decided against the native type as `TypehintHelper::decideType()` does,
+    /// and `never` for a `@property-write` tag alone; without an annotation, the declared type
+    /// decided the same way, or `mixed` when untyped.
     pub(crate) fn declared_type(&self, codebase: &CodebaseMetadata) -> TUnion {
         self.declared_type_borrowed(codebase).into_owned()
     }
@@ -745,29 +751,48 @@ impl DeclaredProperty<'_> {
             if for_write { annotation.get_write_type_metadata() } else { annotation.type_metadata.as_ref() }
         }
 
-        if let DeclaredPropertyKind::Real { annotation: Some((tag_class, annotation)) } = self.kind
-            && let Some(annotation_type) = annotation_type_metadata(annotation, for_write).map(|tm| &tm.type_union)
-        {
-            let narrows = match self.property.type_metadata.as_ref().map(|tm| &tm.type_union) {
-                None => true,
-                Some(real_type) => {
-                    let real_type = self.in_class(codebase, real_type, tag_class);
-                    real_type.is_mixed()
-                        || union_comparator::is_contained_by(
-                            codebase,
-                            annotation_type,
-                            &real_type,
-                            false,
-                            false,
-                            false,
-                            &mut ComparisonResult::default(),
-                        )
-                }
-            };
-
-            if narrows {
-                return Cow::Borrowed(annotation_type);
+        // PHPStan's PhpClassReflectionExtension and PhpPropertyReflection: the annotation's readable type governs
+        // reads when it fits the real property's native type (mixed when it has none); otherwise the native type and
+        // the readable type are decided as a native type and its PHPDoc. A `@property-write` tag alone reads as
+        // `never`. Writes take a distinct `@property-write` type as it is, unless it is `never`, and the read type
+        // otherwise.
+        if let DeclaredPropertyKind::Real { annotation: Some((tag_class, annotation)) } = self.kind {
+            let read_metadata = if annotation.flags.is_writeonly() { None } else { annotation.type_metadata.as_ref() };
+            if for_write
+                && !annotation.flags.is_readonly()
+                && let Some(write_metadata) = annotation_type_metadata(annotation, true)
+                && !write_metadata.type_union.is_never()
+                && read_metadata.is_none_or(|read| read.type_union != write_metadata.type_union)
+            {
+                return Cow::Borrowed(&write_metadata.type_union);
             }
+
+            let Some(read_metadata) = read_metadata else {
+                return Cow::Owned(get_never());
+            };
+            let annotation_type = &read_metadata.type_union;
+            if let Some(native_type) = self.property.type_declaration_metadata.as_ref().map(|tm| &tm.type_union) {
+                let native_type = self.in_class(codebase, native_type, tag_class);
+                if !native_type.is_mixed() && !fits_native(codebase, annotation_type, &native_type) {
+                    // TypehintHelper::decideType(): null leaves a PHPDoc type whose native type cannot hold it, and
+                    // a PHPDoc type that is still not a subtype gives way to the native type.
+                    let documented = if native_type.can_be_null() || !annotation_type.has_null() {
+                        Cow::Borrowed(annotation_type)
+                    } else {
+                        Cow::Owned(annotation_type.remove_null())
+                    };
+
+                    let result = if !documented.is_never() && fits_native(codebase, &documented, &native_type) {
+                        documented.into_owned()
+                    } else {
+                        native_type.as_ref().clone()
+                    };
+
+                    return Cow::Owned(add_native_union_members(codebase, result, &native_type));
+                }
+            }
+
+            return Cow::Borrowed(annotation_type);
         }
 
         decide_property_type(codebase, annotation_type_metadata(self.property, for_write), self.property, self.declaring_class.name)
@@ -892,6 +917,33 @@ fn holds_int(ty: &TUnion) -> bool {
     })
 }
 
+/// The second half of `TypehintHelper::decideType()`: a native union adds back each member that cannot overlap the type
+/// decided for it, as `isSuperTypeOf()->no()` answers (a nullable native type is a union with null in Mago). The
+/// comparison runs as inside an assertion, which keeps an integer apart from a float.
+fn add_native_union_members(codebase: &CodebaseMetadata, result: TUnion, native: &TUnion) -> TUnion {
+    let added: Vec<TAtomic> = native
+        .types
+        .iter()
+        .filter(|member| {
+            native.types.len() > 1
+                && !union_comparator::can_expression_types_be_identical(
+                    codebase,
+                    &TUnion::from_atomic((*member).clone()),
+                    &result,
+                    true,
+                    false,
+                )
+        })
+        .cloned()
+        .collect();
+
+    if added.is_empty() {
+        result
+    } else {
+        add_union_type(result, &TUnion::from_vec(added), codebase, CombinerOptions::default())
+    }
+}
+
 /// Resolves which declaration governs an access to `$obj->prop` (or `Class::$prop` with
 /// `instance_access` false) on `class_metadata` from `scope`, mirroring PHP's runtime rule for
 /// magic properties: a real property applies whenever the access can reach it — for instance
@@ -908,16 +960,9 @@ pub(crate) fn resolve_declared_property<'ctx>(
     instance_access: bool,
     scope: Option<Word>,
 ) -> Option<DeclaredProperty<'ctx>> {
+    // PHPStan's AnnotationsPropertiesClassReflectionExtension finds the tag and the class it counts as declared by.
     let annotation = if instance_access {
-        class_metadata.magic_property_ids.get(&prop_name).copied().and_then(|tag_class| {
-            let tag_metadata = if tag_class == class_metadata.name {
-                class_metadata
-            } else {
-                codebase.get_class_like_by_name(tag_class)?
-            };
-
-            Some((tag_metadata, tag_metadata.magic_properties.get(&prop_name)?))
-        })
+        find_annotation(codebase, class_metadata, class_metadata.name, prop_name, &mut Vec::new())
     } else {
         None
     };
@@ -932,7 +977,7 @@ pub(crate) fn resolve_declared_property<'ctx>(
             Some((declaring_metadata, real_property))
         })
     else {
-        return annotation.map(|(tag_metadata, annotation)| DeclaredProperty {
+        return annotation.map(|(tag_metadata, annotation, _)| DeclaredProperty {
             declaring_class: tag_metadata,
             property: annotation,
             kind: DeclaredPropertyKind::Magic,
@@ -949,7 +994,7 @@ pub(crate) fn resolve_declared_property<'ctx>(
             && is_visible_from_scope(codebase, real_property.read_visibility, declaring_metadata.name.as_bytes(), scope)
     };
 
-    if let Some((tag_metadata, annotation)) = annotation
+    if let Some((tag_metadata, annotation, _)) = annotation
         && !real_property_reachable()
     {
         return Some(DeclaredProperty {
@@ -959,11 +1004,144 @@ pub(crate) fn resolve_declared_property<'ctx>(
         });
     }
 
+    // PHPStan's PhpClassReflectionExtension: the annotation applies to the real property only when the class that
+    // declares the tag is at least as close to the accessed class as the property's declaration, and not when a
+    // non-public property is accessed inside its declaring class. A property from a trait (Mago records the trait as
+    // its declarer, as PHPStan's `findPropertyTrait()` does) counts at the trait, or, when an ancestor already uses the
+    // trait, at the ancestor closest to the root that uses it, which PHP keeps as the declaring class.
+    let annotation = annotation.filter(|&(_, _, tag_declaring)| {
+        let (classes, distances) = class_hierarchy(codebase, class_metadata);
+        let distance =
+            |name: Word| distances.iter().find(|(known, _)| same_name(*known, name)).map(|&(_, distance)| distance);
+        let origin = Some(declaring_metadata.name).filter(|_| declaring_metadata.kind.is_trait());
+        let (declaring_class, measured) = match origin {
+            None => (declaring_metadata.name, declaring_metadata.name),
+            Some(origin) => {
+                let users: Vec<Word> = classes
+                    .iter()
+                    .filter(|(_, traits)| traits.iter().any(|used| same_name(*used, origin)))
+                    .map(|(class, _)| *class)
+                    .collect();
+                match users.as_slice() {
+                    [_, .., topmost] => (*topmost, *topmost),
+                    _ => (users.first().copied().unwrap_or(declaring_metadata.name), origin),
+                }
+            }
+        };
+
+        (real_property.read_visibility.is_public() || scope.is_none_or(|scope| !same_name(scope, declaring_class)))
+            && distance(tag_declaring) <= distance(measured)
+    });
+
     Some(DeclaredProperty {
         declaring_class: declaring_metadata,
         property: real_property,
-        kind: DeclaredPropertyKind::Real { annotation },
+        kind: DeclaredPropertyKind::Real {
+            annotation: annotation.map(|(tag_metadata, annotation, _)| (tag_metadata, annotation)),
+        },
     })
+}
+
+fn same_name(a: Word, b: Word) -> bool {
+    a.as_bytes().eq_ignore_ascii_case(b.as_bytes())
+}
+
+/// PHPStan's `AnnotationsPropertiesClassReflectionExtension::findClassReflectionWithProperty()`: the `@property*` tag
+/// of `prop_name` on `class` itself, which counts as declared by `declaring`; otherwise on its traits, each searched
+/// with `class` as the declaring class; then on its parent and on its interfaces, each declaring its own. Returns the
+/// class-like carrying the tag, the tag, and its declaring class. `seen` guards against cyclic hierarchies.
+fn find_annotation<'c>(
+    codebase: &'c CodebaseMetadata,
+    class: &'c ClassLikeMetadata,
+    declaring: Word,
+    prop_name: Word,
+    seen: &mut Vec<Word>,
+) -> Option<(&'c ClassLikeMetadata, &'c PropertyMetadata, Word)> {
+    if seen.iter().any(|known| same_name(*known, class.name)) {
+        return None;
+    }
+    seen.push(class.name);
+    if let Some(tag) = class.magic_properties.get(&prop_name) {
+        return Some((class, tag, declaring));
+    }
+
+    let get = |name: Word| codebase.get_class_like_by_name(name);
+    class
+        .direct_trait_names_in_order()
+        .filter_map(get)
+        .find_map(|used| find_annotation(codebase, used, class.name, prop_name, seen))
+        .or_else(|| {
+            class
+                .direct_parent_class
+                .and_then(get)
+                .and_then(|parent| find_annotation(codebase, parent, parent.name, prop_name, seen))
+        })
+        .or_else(|| {
+            class
+                .all_parent_interfaces
+                .iter()
+                .copied()
+                .filter_map(get)
+                .find_map(|interface| find_annotation(codebase, interface, interface.name, prop_name, seen))
+        })
+}
+
+/// PHPStan's `ClassReflection::collectTraits()`: the traits `class` uses, directly or through its traits, breadth
+/// first, each once.
+fn collect_traits(codebase: &CodebaseMetadata, class: &ClassLikeMetadata) -> Vec<Word> {
+    let mut traits: Vec<Word> = Vec::new();
+    let mut left: std::collections::VecDeque<Word> = class.direct_trait_names_in_order().collect();
+    while let Some(name) = left.pop_front() {
+        if traits.iter().any(|known| same_name(*known, name)) {
+            continue;
+        }
+        traits.push(name);
+        left.extend(
+            codebase.get_class_like_by_name(name).into_iter().flat_map(|used| used.direct_trait_names_in_order()),
+        );
+    }
+
+    traits
+}
+
+/// PHPStan's `ClassReflection::getClassHierarchyDistances()`: the class at 0, then one step for each trait it uses,
+/// directly or through its traits ([`collect_traits`]), and for each parent class and its traits, then the interfaces;
+/// the first occurrence of a name keeps its distance. Also returns each class of the chain with its traits. The walk
+/// stops at a class already seen, so a cyclic hierarchy ends.
+fn class_hierarchy(
+    codebase: &CodebaseMetadata,
+    class_metadata: &ClassLikeMetadata,
+) -> (Vec<(Word, Vec<Word>)>, Vec<(Word, usize)>) {
+    fn push(distances: &mut Vec<(Word, usize)>, name: Word, distance: usize) {
+        if !distances.iter().any(|(known, _)| same_name(*known, name)) {
+            distances.push((name, distance));
+        }
+    }
+
+    let mut classes: Vec<(Word, Vec<Word>)> = Vec::new();
+    let mut distances = Vec::new();
+    let mut distance = 0;
+    let mut current = Some(class_metadata);
+    while let Some(class) = current
+        && !classes.iter().any(|(known, _)| same_name(*known, class.name))
+    {
+        push(&mut distances, class.name, distance);
+        let traits = collect_traits(codebase, class);
+        for name in &traits {
+            distance += 1;
+            push(&mut distances, *name, distance);
+        }
+        classes.push((class.name, traits));
+        distance += 1;
+        current = class.direct_parent_class.and_then(|parent| codebase.get_class_like_by_name(parent));
+    }
+
+    for interface in &class_metadata.all_parent_interfaces {
+        push(&mut distances, *interface, distance);
+        distance += 1;
+    }
+
+    (classes, distances)
 }
 
 /// Resolves external access to a property of `class_metadata` where the accessing scope is not
