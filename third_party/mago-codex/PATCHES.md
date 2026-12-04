@@ -1548,3 +1548,12 @@ object, so in `Box<Box<Row>>` the inner `Box` was skipped and its `Row` alias st
 guard now applies only when the expander fills in template defaults or required types, the two ways a class can
 recur into itself; written type parameters form a finite tree, and aliases inside them keep their own guard
 (shipfastlabs/pun#279). `crates/pun-analyse/tests/fixtures/nested-generic-aliases` covers it against PHPStan 2.3.5.
+
+## `'0'` beside a callable string
+
+`ttype/combiner.rs` `combine_string_scalars()`: `'0'` joins a truthy string only when the string is not callable.
+[`TypeCombinator::compareTypesInUnion()`](https://github.com/phpstan/phpstan-src/blob/95d9e8b0578ebf75439a3744a845ef25417028fa/src/Type/TypeCombinator.php)
+absorbs `'0'` only by dropping an explicit `non-falsy-string` accessory (`downgradeNonFalsyStringToNonEmpty()`), and a
+callable string is truthy without one. `callable-string|'0'`, also after `is_callable()` on a `string`, was
+`callable-string`; it is `'0'|callable-string`, as the `''` branch above already kept `''|callable-string`.
+`crates/pun-analyse/tests/callable_string_zero.rs` covers it against PHPStan 2.3.5.

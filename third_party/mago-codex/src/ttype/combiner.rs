@@ -1798,7 +1798,9 @@ fn combine_string_scalars(left: TString, right: TString, codebase: &CodebaseMeta
             {
                 return Some(TString::general_with_props(false, false, false, false, other.casing));
             }
-            if value == b"0" && other.get_known_literal_value().is_none() && other.is_truthy() {
+            // Pun: PHPStan absorbs `'0'` only by dropping an explicit non-falsy-string accessory
+            // (`TypeCombinator::downgradeNonFalsyStringToNonEmpty()`); a callable string is truthy without one.
+            if value == b"0" && other.get_known_literal_value().is_none() && other.is_truthy() && !other.is_callable {
                 other.is_truthy = false;
                 other.is_non_empty = true;
                 return Some(other);

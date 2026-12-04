@@ -43,6 +43,7 @@ mod callable_array_description;
 mod callable_array_values;
 mod callable_branches;
 mod callable_origins;
+mod callable_string_zero;
 mod callable_visibility;
 mod callback_gather;
 mod called_on_types;
