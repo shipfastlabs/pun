@@ -171,9 +171,9 @@ where
         lhs_context.locals.insert(id, Rc::new(present_value));
     }
     // Pun: CoalesceHandler specifies a property fetch as set on the isset-success edge too, so the join keeps its read
-    // type; without it the RHS edge's `null` pin is the fetch's only value after the `??`.
+    // type; without it the RHS edge's `null` pin is the fetch's only value after the `??`. A failed read keeps its
+    // ErrorType there, so a read after `?Open $o; $o->missing ?? $b` is not `null`.
     if matches!(unwrap_expression(binary.lhs), Expression::Access(_))
-        && !lhs_type.is_error()
         && let Some(id) = lhs_id
         && !lhs_context.locals.contains_key(&id)
     {

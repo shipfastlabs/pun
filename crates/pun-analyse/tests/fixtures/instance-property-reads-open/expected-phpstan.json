@@ -1,0 +1,208 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "reads.php",
+   "line": 41,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Open::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 41,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 42,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Abstracted::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 42,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 43,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Contract::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 43,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 44,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 45,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\OpenDynamic::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 45,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 46,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\FinalDynamic::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 46,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 47,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 52,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Open::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 52,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 53,
+   "identifier": "property.nonObject",
+   "message": "Cannot access property $missing on InstancePropertyReadsOpen\\Open|null.",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 53,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 58,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Open|InstancePropertyReadsOpen\\WithValue::$value.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 58,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 59,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\FinalEmpty::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 59,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 60,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: bool",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 66,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Open::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 79,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Open::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 79,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 81,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Open::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 90,
+   "identifier": "property.nonObject",
+   "message": "Cannot access property $missing on InstancePropertyReadsOpen\\Open|null.",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 91,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *ERROR*",
+   "tip": null
+  },
+  {
+   "file": "reads.php",
+   "line": 102,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\OpenDynamic::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "reads.php",
+   "line": 118,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property InstancePropertyReadsOpen\\Base::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  }
+ ]
+}
