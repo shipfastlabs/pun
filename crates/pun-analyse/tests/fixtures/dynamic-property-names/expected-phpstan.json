@@ -1,0 +1,404 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "names.php",
+   "line": 33,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 34,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$missing.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 37,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$unknown.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 38,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$gone.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 40,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$away.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 46,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$written.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 47,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 3",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 48,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$written.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 53,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$absent.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 54,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 1",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 56,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'b'",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 62,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$first.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 64,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Names::$second.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 70,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 5",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 71,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 72,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: string|null",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 79,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'x'",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 80,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: string|null",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 82,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'a'",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 89,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 1",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 90,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$extra.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 91,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 2",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 93,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 5",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 95,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 6",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 97,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 7",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 99,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'str'",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 100,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 7",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 112,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$extra.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 114,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$other.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 115,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 2",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 121,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Narrowing::$a.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 121,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Narrowing::$b.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 125,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Narrowing::$c.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 161,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$extra.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 164,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$literal.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 168,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$n1.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 172,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$n2.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 184,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$n5.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 187,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$s2.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 207,
+   "identifier": "function.impossibleType",
+   "message": "Call to function method_exists() with 'mm' and DynamicPropertyNames\\Open will always evaluate to false.",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 216,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 230,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$e2.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 240,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$e5.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 246,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$e7.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 256,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$e10.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 256,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$e11.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 259,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$e12.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 266,
+   "identifier": "property.nonObject",
+   "message": "Cannot access property $missing on int.",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 286,
+   "identifier": "staticProperty.notFound",
+   "message": "Access to an undefined static property static(DynamicPropertyNames\\CallsPassNoContext)::$missing.",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 295,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$c1.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 298,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$c2.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 301,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$c3.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 303,
+   "identifier": "function.alreadyNarrowedType",
+   "message": "Call to function is_bool() with bool will always evaluate to true.",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 304,
+   "identifier": "property.notFound",
+   "message": "Access to an undefined property DynamicPropertyNames\\Open::$c4.",
+   "tip": "Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property"
+  },
+  {
+   "file": "names.php",
+   "line": 312,
+   "identifier": "function.alreadyNarrowedType",
+   "message": "Call to function assert() with 'checked' and bool will always evaluate to true.",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 320,
+   "identifier": "method.notFound",
+   "message": "Call to an undefined method DynamicPropertyNames\\Open::m1().",
+   "tip": null
+  },
+  {
+   "file": "names.php",
+   "line": 320,
+   "identifier": "method.notFound",
+   "message": "Call to an undefined method DynamicPropertyNames\\Open::m2().",
+   "tip": null
+  }
+ ]
+}

@@ -1091,6 +1091,7 @@ dependencies = [
  "mago-text-edit",
  "mago-word",
  "memchr",
+ "pcre2",
  "regex",
  "ryu",
  "tracing",

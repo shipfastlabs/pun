@@ -4930,3 +4930,34 @@ if ($isFallback) { $stored = 60; }` still tied `$isFallback` to `$stored === nul
 { return 0; }` `! $isFallback` was reported as always true (shipfastlabs/pun#262). PHPStan's
 `MutatingScope::assignVariable()` drops a conditional expression that depends on the assigned variable.
 `crates/pun-analyse/tests/reassigned_dependency.rs` covers it against PHPStan 2.3.5.
+
+## Dynamic property names in fetch ids and assignments
+
+`utils/expression/mod.rs` `get_member_selector_id()`: a `->{'name'}` selector whose string matches PHPStan's identifier
+pattern gets the id `name`, so `$this->{'name'}` and `$this->name` are one memoized expression, as
+[`Printer::pObjectProperty()`](https://github.com/phpstan/phpstan-src/blob/95d9e8b0578ebf75439a3744a845ef25417028fa/src/Node/Printer/Printer.php#L95)
+prints both. Method calls share the selector id, as they share the printer. The pattern runs through `pcre2`, as
+upstream's `preg_match()` does, so `Cargo.toml` adds the `pcre2` dependency the workspace already locks.
+
+`context/block.rs` `remove_descendants()` and `filter_clauses()`: reassigning an expression also drops the locals and
+clauses whose id uses it inside a dynamic name (`var_references_dynamic()`), as
+[`ScopeOps`](https://github.com/phpstan/phpstan-src/blob/95d9e8b0578ebf75439a3744a845ef25417028fa/src/Analyser/ScopeOps.php#L828)
+invalidates every expression that contains the reassigned one. `$o->{$n->key} = 7; $n->key = 'b'; $o->{$n->key}`
+read the remembered `7`. A name that reads an array element is still remembered after that element is written when
+the element has no memoized type of its own (`$holder->{$keys['k']} = 7; $keys['k'] = 'b'; $holder->{$keys['k']}` reads
+`7` where PHPStan reads `string`): the write reaches `assign_to_expression` without dropping the locals that use its
+base in a dynamic name, which PHPStan's `AssignHandler` invalidates.
+
+`expression/assignment/property_assignment.rs` `analyze()`: a write whose name is an expression (`$this->$name`,
+`$this->{'name'}`), or whose holder does not surely have a real property of that name (no resolved property, or a
+mixed, null, ambiguous or possibly defined path, or a member reached through `__get`/`__set` without a documented
+property, which `resolver/property.rs` now flags as `has_undocumented_property`), memoizes exactly the assigned type, as
+[`AssignHandler`](https://github.com/phpstan/phpstan-src/blob/95d9e8b0578ebf75439a3744a845ef25417028fa/src/Analyser/ExprHandler/AssignHandler.php#L1658)'s
+fallback calls `assignExpression($var, $assignedExprType)`. It memoized `mixed` joined with the assigned type, so
+`$this->$name = 5; $this->$name` read `mixed` where PHPStan reads `5`, and `$open->extra = 2` on a class without the
+property read `mixed` where PHPStan reads `2`. `$either->count = 6` on `Open|\stdClass` read `int` where PHPStan reads
+`6`, because `stdClass` only maybe has the property.
+
+A name built by concatenation or interpolation (`$this->{'a' . 'b'}`, `$this->{"x$n"}`), or a string literal that is
+not an identifier (`$this->{'a-b'}`), has no expression id, so its write is still not remembered. `crates/pun-analyse/tests/fixtures/dynamic-property-names` covers the rest against
+PHPStan 2.3.5.

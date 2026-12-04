@@ -500,7 +500,7 @@ fn named_class<'a>(
     }
 }
 
-fn normalized_arg<'e, 'arena>(
+pub(super) fn normalized_arg<'e, 'arena>(
     args: &'e ArgumentList<'arena>,
     i: usize,
     name: &[u8],

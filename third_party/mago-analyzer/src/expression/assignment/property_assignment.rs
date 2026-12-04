@@ -69,6 +69,18 @@ where
     )?;
     block_context.flags.set_inside_assignment(was_inside_assignment);
 
+    // AssignHandler's fallback: a write whose name is an expression, or whose holder does not definitely have a
+    // real property of that name (`hasInstanceProperty()` is not yes), remembers exactly the assigned type.
+    let assigns_fallback = !matches!(property_access.property, ClassLikeMemberSelector::Identifier(_))
+        || resolution_result.properties.is_empty()
+        || resolution_result.has_ambiguous_path
+        || resolution_result.has_error_path
+        || resolution_result.has_invalid_path
+        || resolution_result.encountered_null
+        || resolution_result.encountered_mixed
+        || resolution_result.has_possibly_defined_property
+        || resolution_result.has_undocumented_property;
+
     let mut resolved_property_type = None;
     let mut readable_type: Option<TUnion> = None;
     let mut has_read_clamp = false;
@@ -283,6 +295,11 @@ where
     let resulting_type = Rc::new(resulting_type.unwrap_or_else(get_never));
 
     if let Some(property_access_id) = property_access_id
+        && context.settings.memoize_properties
+        && assigns_fallback
+    {
+        block_context.locals.insert(property_access_id, Rc::new(assigned_value_type.clone()));
+    } else if let Some(property_access_id) = property_access_id
         && (!context.settings.memoize_properties || resolution_result.has_unreadable_property || has_hooks)
     {
         block_context.locals.remove(&property_access_id);

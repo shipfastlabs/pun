@@ -1,4 +1,5 @@
 use std::rc::Rc;
+use std::sync::LazyLock;
 
 use foldhash::HashMap;
 
@@ -242,6 +243,14 @@ pub fn get_member_selector_id<'ast, 'arena>(
         ClassLikeMemberSelector::Identifier(local_identifier) => Some(word(local_identifier.value)),
         ClassLikeMemberSelector::Variable(variable) => get_variable_id(variable).map(word),
         ClassLikeMemberSelector::Expression(class_like_member_expression_selector) => {
+            if let Expression::Literal(Literal::String(literal_string)) =
+                unwrap_expression(class_like_member_expression_selector.expression)
+                && let Some(value) = literal_string.value
+                && is_bareword_member_name(value)
+            {
+                return Some(word(value));
+            }
+
             let expr_id = get_expression_id(
                 class_like_member_expression_selector.expression,
                 this_class_name,
@@ -252,6 +261,15 @@ pub fn get_member_selector_id<'ast, 'arena>(
         }
         ClassLikeMemberSelector::Missing(_) => None,
     }
+}
+
+/// PHPStan's `Printer::pObjectProperty()` writes `->{'name'}` as `->name` when the string matches this pattern.
+static BAREWORD_MEMBER_NAME: LazyLock<pcre2::bytes::Regex> = LazyLock::new(|| {
+    pcre2::bytes::Regex::new(r"^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$").expect("member name regexp")
+});
+
+fn is_bareword_member_name(value: &[u8]) -> bool {
+    BAREWORD_MEMBER_NAME.is_match(value).unwrap_or(false)
 }
 
 pub fn get_constant_selector_id<'ast, 'arena>(

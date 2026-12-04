@@ -260,10 +260,26 @@ pub(in super::super) fn property_fetch(
     if !c.checks_expression(object) || !nullsafe && is_this(object) {
         return;
     }
-    let ClassLikeMemberSelector::Identifier(id) = selector else {
-        return;
-    };
-    let name = String::from_utf8_lossy(id.value).into_owned();
+    for (name, at) in c.property_names(selector) {
+        property_fetch_named(c, span, object, selector, &name, at, nullsafe, allowed);
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "AccessPropertiesCheck::processSingleProperty()'s inputs"
+)]
+fn property_fetch_named(
+    c: &mut Checker,
+    span: Span,
+    object: &Expression,
+    selector: &ClassLikeMemberSelector,
+    name: &[u8],
+    name_span: Span,
+    nullsafe: bool,
+    allowed: Option<bool>,
+) {
+    let name = String::from_utf8_lossy(name).into_owned();
     let property = format!("${name}");
     let property = property.as_bytes();
     // as for a method call: a `?->` earlier in the chain removes only the null it may short-circuit to
@@ -315,7 +331,7 @@ pub(in super::super) fn property_fetch(
     let can = c.can_access_properties(&t);
     if can.no() || can.maybe() && !allowed {
         let message = format!("Cannot access property ${name} on {}.", describe(c, &t));
-        c.report(id.span(), "property.nonObject", message, None);
+        c.report(name_span, "property.nonObject", message, None);
         return;
     }
     let has = c.has_property(&t, property, false);
@@ -324,7 +340,7 @@ pub(in super::super) fn property_fetch(
         return;
     }
     if !has.yes() {
-        if c.has_fetch_type(object, &name) {
+        if c.has_fetch_type(object, selector) {
             return;
         }
         let names = t.object_class_names();
@@ -349,7 +365,7 @@ pub(in super::super) fn property_fetch(
                             "Access to private property ${name} of parent class {}.",
                             c.display(p)
                         );
-                        c.report(id.span(), "property.private", message, None);
+                        c.report(name_span, "property.private", message, None);
                     }
                     return;
                 }
@@ -357,6 +373,9 @@ pub(in super::super) fn property_fetch(
                     .direct_parent_class
                     .and_then(|n| c.codebase.get_class_like(n.as_bytes()));
             }
+        }
+        if c.dynamic_name_exists(object, selector, name.as_bytes()) {
+            return;
         }
         if has_static.yes() {
             let declaring = names
@@ -368,7 +387,7 @@ pub(in super::super) fn property_fetch(
                 .and_then(|d| c.codebase.get_class_like(d.as_bytes()))
                 .map_or_else(|| describe(c, &t), |d| c.display(d));
             let message = format!("Non-static access to static property {declaring}::${name}.");
-            c.report(id.span(), "staticProperty.nonStaticAccess", message, None);
+            c.report(name_span, "staticProperty.nonStaticAccess", message, None);
             return;
         }
         let message = format!(
@@ -415,7 +434,7 @@ pub(in super::super) fn property_fetch(
     };
     let described = declared::with_classes(c, || t.describe(Level::TypeOnly));
     let message = format!("Access to {v} property {described}::${name}.");
-    c.report(id.span(), &format!("property.{v}"), message, None);
+    c.report(name_span, &format!("property.{v}"), message, None);
 }
 
 pub(super) fn typed_class(class: &Expression, spans: &mut Vec<Span>) {

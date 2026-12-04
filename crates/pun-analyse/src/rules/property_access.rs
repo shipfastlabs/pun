@@ -9,7 +9,7 @@ use mago_syntax::walker::MutWalker;
 use mago_word::word;
 
 use super::Checker;
-use super::scope::Guard;
+use super::scope::{Guard, Types};
 use super::types::flow::unparen;
 
 pub(super) const TIP: &str =
@@ -196,16 +196,29 @@ pub(super) fn state(program: &Program) -> State {
     state
 }
 
-/// The guard of a named property fetch on a variable or on a chain of them (`$meta->range->start`), keyed as
-/// `has_fetch_type()` looks it up.
-fn fetch_guard(e: &Expression) -> Option<Guard> {
+/// A property fetch on a variable, at any depth (`$this->holder->{$name}`): the fetches PHPStan's scope
+/// remembers under the expression its `Printer` writes.
+fn is_variable_fetch(e: &Expression) -> bool {
     let Expression::Access(Access::Property(p)) = unparen(e) else {
-        return None;
+        return false;
     };
-    let ClassLikeMemberSelector::Identifier(id) = &p.property else {
+    match unparen(p.object) {
+        Expression::Variable(Variable::Direct(_)) => true,
+        object => is_variable_fetch(object),
+    }
+}
+
+fn fetch_guard(
+    e: &Expression,
+    resolve: &dyn Fn(&Identifier) -> String,
+    function: &dyn Fn(&Identifier) -> String,
+) -> Option<Guard> {
+    if !is_variable_fetch(e) {
         return None;
-    };
-    Some(var_guard(object_key(p.object)?.as_bytes(), id.value))
+    }
+    Some(Guard::Expr(super::scope::expression_key(
+        e, resolve, function,
+    )?))
 }
 
 /// The key of a variable or a chain of named property fetches on one (`$queued->job`), as `fetch_guard()` writes it.
@@ -248,18 +261,18 @@ fn this_name<'a>(p: &'a PropertyAccess) -> Option<&'a [u8]> {
     }
 }
 
-fn guard(name: &[u8]) -> Guard {
-    var_guard(b"$this", name)
-}
-
+/// `truthy` is the context PHPStan's TypeSpecifier passes down: `None` inside a comparison, whose operands get their
+/// context from `scope::truthy_of()`/`falsy_of()` (a boolean constant or a loose comparison's boolean value).
 pub(super) fn narrowed(
     e: &Expression,
-    truthy: bool,
+    truthy: Option<bool>,
     resolve: &dyn Fn(&Identifier) -> String,
+    function: &dyn Fn(&Identifier) -> String,
+    names: &Types,
     out: &mut Vec<Guard>,
 ) {
     let e = unparen(e);
-    if let Some(g) = fetch_guard(e) {
+    if let Some(g) = fetch_guard(e, resolve, function) {
         out.push(g);
         return;
     }
@@ -268,39 +281,55 @@ pub(super) fn narrowed(
         return;
     }
     match e {
-        Expression::Construct(Construct::Isset(i)) if truthy => {
+        Expression::Construct(Construct::Isset(i)) if truthy == Some(true) => {
             for v in &i.values {
-                chain(v, resolve, out);
+                chain(v, resolve, function, out);
             }
         }
-        Expression::Construct(Construct::Empty(x)) if !truthy => chain(x.value, resolve, out),
+        Expression::Construct(Construct::Empty(x)) if truthy == Some(false) => {
+            chain(x.value, resolve, function, out);
+        }
         Expression::Binary(b) if b.operator.is_comparison() || b.operator.is_instanceof() => {
-            narrowed(b.lhs, truthy, resolve, out);
-            narrowed(b.rhs, truthy, resolve, out);
+            narrowed(b.lhs, None, resolve, function, names, out);
+            narrowed(b.rhs, None, resolve, function, names, out);
         }
         Expression::Call(Call::Function(f)) => {
-            if truthy && let Some(g) = property_exists(f, resolve) {
-                out.push(g);
+            if truthy == Some(true) && property_exists(f, resolve, function, names, out) {
                 return;
             }
-            if let Some(first) = f.argument_list.arguments.first() {
-                narrowed(first.value(), truthy, resolve, out);
+            // a call passes no context to its argument, except `assert()`, whose extension specifies it as truthy
+            // whatever the outer context (AssertFunctionTypeSpecifyingExtension)
+            let is_assert = matches!(f.function, Expression::Identifier(id)
+                if function(id).trim_start_matches('\\').eq_ignore_ascii_case("assert"));
+            // `assert()`'s `assertion` by name or position, as ArgumentsNormalizer hands it to the extension
+            let argument = if is_assert {
+                super::assign::normalized_arg(&f.argument_list, 0, b"assertion")
+            } else {
+                f.argument_list.arguments.first().map(Argument::value)
+            };
+            if let Some(argument) = argument {
+                narrowed(
+                    argument,
+                    is_assert.then_some(true),
+                    resolve,
+                    function,
+                    names,
+                    out,
+                );
                 // TypeSpecifier::create() specifies the left side of `$x ?? null` when the checked type rejects the
                 // `null` in the context (`is_string($o->name ?? null)` is true) or accepts it (`is_null()` is false)
-                if let Expression::Binary(b) = unparen(first.value())
+                if let Some(truthy) = truthy
+                    && !is_assert
+                    && let Expression::Binary(b) = unparen(argument)
                     && b.operator.is_null_coalesce()
                     && matches!(unparen(b.rhs), Expression::Literal(Literal::Null(_)))
                     && let Expression::Identifier(id) = f.function
                 {
-                    let function = match id {
-                        Identifier::Local(l) => String::from_utf8_lossy(l.value).into_owned(),
-                        _ => resolve(id),
-                    };
-                    let is_null = function
+                    let is_null = function(id)
                         .trim_start_matches('\\')
                         .eq_ignore_ascii_case("is_null");
                     if truthy != is_null {
-                        narrowed(b.lhs, truthy, resolve, out);
+                        narrowed(b.lhs, None, resolve, function, names, out);
                     }
                 }
             }
@@ -309,9 +338,14 @@ pub(super) fn narrowed(
     }
 }
 
-fn chain(e: &Expression, resolve: &dyn Fn(&Identifier) -> String, out: &mut Vec<Guard>) {
+fn chain(
+    e: &Expression,
+    resolve: &dyn Fn(&Identifier) -> String,
+    function: &dyn Fn(&Identifier) -> String,
+    out: &mut Vec<Guard>,
+) {
     let e = unparen(e);
-    if let Some(g) = fetch_guard(e) {
+    if let Some(g) = fetch_guard(e, resolve, function) {
         out.push(g);
     }
     if let Some(g) = static_fetch(e, resolve) {
@@ -322,10 +356,12 @@ fn chain(e: &Expression, resolve: &dyn Fn(&Identifier) -> String, out: &mut Vec<
             if let Expression::Variable(Variable::Direct(v)) = unparen(a.array) {
                 out.push(offset_guard(v.name));
             }
-            chain(a.array, resolve, out);
+            chain(a.array, resolve, function, out);
         }
-        Expression::Access(Access::Property(p)) => chain(p.object, resolve, out),
-        Expression::Access(Access::NullSafeProperty(p)) => chain(p.object, resolve, out),
+        Expression::Access(Access::Property(p)) => chain(p.object, resolve, function, out),
+        Expression::Access(Access::NullSafeProperty(p)) => {
+            chain(p.object, resolve, function, out);
+        }
         _ => {}
     }
 }
@@ -386,35 +422,107 @@ fn exists_key(class: &str, name: &str) -> Guard {
     Guard::Expr(format!("property_exists({class}::class, '{name}')"))
 }
 
-fn property_exists(f: &FunctionCall, resolve: &dyn Fn(&Identifier) -> String) -> Option<Guard> {
-    let Expression::Identifier(id) = f.function else {
-        return None;
-    };
-    let function = match id {
-        Identifier::Local(l) => String::from_utf8_lossy(l.value).into_owned(),
-        _ => resolve(id),
-    };
-    if !function
-        .trim_start_matches('\\')
-        .eq_ignore_ascii_case("property_exists")
-    {
-        return None;
-    }
-    let mut args = f.argument_list.arguments.iter();
-    let (object, name) = (args.next()?, args.next()?);
-    let Expression::Literal(Literal::String(s)) = unparen(name.value()) else {
-        return None;
-    };
-    let name = String::from_utf8_lossy(s.value?).into_owned();
-    match unparen(object.value()) {
-        Expression::Access(Access::ClassConstant(cc)) => match &cc.constant {
-            ClassLikeConstantSelector::Identifier(c) if c.value.eq_ignore_ascii_case(b"class") => {
-                Some(exists_key(&class_key(cc.class, resolve)?, &name))
+impl Checker<'_, '_> {
+    pub(super) fn dynamic_name_exists(
+        &self,
+        object: &Expression,
+        selector: &ClassLikeMemberSelector,
+        name: &[u8],
+    ) -> bool {
+        let name = String::from_utf8_lossy(name);
+        match selector {
+            ClassLikeMemberSelector::Variable(Variable::Direct(v)) => {
+                let variable = Expression::Variable(Variable::Direct(v.clone()));
+                self.in_dynamic_property_exists(object, &variable, &name)
             }
-            _ => None,
-        },
-        object => Some(var_guard(object_key(object)?.as_bytes(), name.as_bytes())),
+            ClassLikeMemberSelector::Expression(e) => {
+                self.in_dynamic_property_exists(object, e.expression, &name)
+            }
+            _ => false,
+        }
     }
+}
+
+/// `PropertyExistsTypeSpecifyingExtension`: a literal or single constant name makes the object have the
+/// property; any other name remembers the call itself (`scope::exists_call_key()`).
+fn property_exists(
+    f: &FunctionCall,
+    resolve: &dyn Fn(&Identifier) -> String,
+    function: &dyn Fn(&Identifier) -> String,
+    names: &Types,
+    out: &mut Vec<Guard>,
+) -> bool {
+    let Expression::Identifier(id) = f.function else {
+        return false;
+    };
+    let is_property_exists = |id: &Identifier| {
+        let name = match id {
+            Identifier::Local(l) => String::from_utf8_lossy(l.value).into_owned(),
+            _ => resolve(id),
+        };
+        name.trim_start_matches('\\')
+            .eq_ignore_ascii_case("property_exists")
+    };
+    if !is_property_exists(id) {
+        return false;
+    }
+    let Some([object, name]) = super::scope::exists_arguments(f, [b"object_or_class", b"property"])
+    else {
+        return false;
+    };
+    if let Expression::Literal(Literal::String(s)) = unparen(name) {
+        let Some(name) = s.value.map(|v| String::from_utf8_lossy(v).into_owned()) else {
+            return false;
+        };
+        let guard = match unparen(object) {
+            Expression::Access(Access::ClassConstant(cc)) => match &cc.constant {
+                ClassLikeConstantSelector::Identifier(c)
+                    if c.value.eq_ignore_ascii_case(b"class") =>
+                {
+                    super::scope::is_two_argument_call(f)
+                        .then(|| {
+                            class_key(cc.class, resolve).map(|class| exists_key(&class, &name))
+                        })
+                        .flatten()
+                }
+                _ => None,
+            },
+            object => {
+                object_key(object).map(|object| var_guard(object.as_bytes(), name.as_bytes()))
+            }
+        };
+        return guard.is_some_and(|g| {
+            out.push(g);
+            true
+        });
+    }
+    let constant = (names.constant_strings)(name);
+    // the extension specifies nothing for a single constant `''`
+    if matches!(constant.as_slice(), [name] if name.is_empty()) {
+        return false;
+    }
+    let mut pushed = false;
+    if let [name] = constant.as_slice()
+        && let Some(object) = super::scope::expression_key(object, resolve, function)
+    {
+        out.push(Guard::Expr(format!(
+            "{object}->{}",
+            super::scope::named_member_key(name)
+        )));
+        pushed = true;
+    }
+    let key = |e| super::scope::expression_key(e, resolve, function);
+    if super::scope::is_two_argument_call(f)
+        && let (Some(object), Some(name)) = (key(object), key(name))
+    {
+        out.push(Guard::Expr(super::scope::exists_call_key(
+            "property_exists",
+            &object,
+            &name,
+        )));
+        pushed = true;
+    }
+    pushed
 }
 
 impl Checker<'_, '_> {
@@ -473,16 +581,38 @@ impl Checker<'_, '_> {
         self.property_access.this_tags.pop();
     }
 
-    fn has_expression_type(&self, name: &[u8]) -> bool {
-        let g = guard(name);
-        self.guards.contains(&g)
+    /// `$scope->hasExpressionType($node)` for a property fetch.
+    pub(super) fn has_fetch_type(
+        &self,
+        object: &Expression,
+        selector: &ClassLikeMemberSelector,
+    ) -> bool {
+        self.property_fetch_key(object, selector)
+            .is_some_and(|g| self.guards.contains(&g))
     }
 
-    pub(super) fn has_fetch_type(&self, object: &Expression, name: &str) -> bool {
-        object_key(object).is_some_and(|object| {
-            self.guards
-                .contains(&var_guard(object.as_bytes(), name.as_bytes()))
-        })
+    /// The property names a fetch checks, each with the span its errors report: its identifier, or the
+    /// constant strings of its dynamic name (`AccessPropertiesCheck::check()`).
+    pub(super) fn property_names(
+        &self,
+        selector: &ClassLikeMemberSelector,
+    ) -> Vec<(Vec<u8>, Span)> {
+        if let ClassLikeMemberSelector::Identifier(id) = selector {
+            return vec![(id.value.to_vec(), id.span())];
+        }
+        // AccessPropertiesCheck reports at `$node->name->getStartLine()`: parentheses are not nodes
+        let line = match selector {
+            ClassLikeMemberSelector::Expression(e) => unparen(e.expression).span(),
+            _ => selector.span(),
+        };
+        super::types::dynamic_names::member(selector)
+            .and_then(|at| self.phpstan_type_at(at))
+            .map_or_else(Vec::new, |ty| {
+                ty.constant_strings()
+                    .into_iter()
+                    .map(|name| (name, line))
+                    .collect()
+            })
     }
 }
 
@@ -492,8 +622,10 @@ pub(super) fn assigned(c: &mut Checker, a: &Assignment) {
 
 fn remember(c: &mut Checker, e: &Expression) {
     let e = unparen(e);
-    if let Some(g) = fetch_guard(e) {
-        c.guards.push(g);
+    if is_variable_fetch(e)
+        && let Some(key) = c.assignment_key(e)
+    {
+        c.guards.push(Guard::Expr(key));
         return;
     }
     if let Expression::Access(Access::StaticProperty(p)) = e
@@ -673,11 +805,18 @@ fn is_universal_object_crate(c: &Checker, k: &ClassLikeMetadata) -> bool {
 }
 
 fn check(c: &mut Checker, p: &PropertyAccess, write: bool) {
-    let Some(name) = this_name(p) else {
+    if !matches!(unparen(p.object), Expression::Variable(Variable::Direct(v)) if v.name == b"$this")
+    {
         let allowed = !write && c.property_access.allowed.contains(&key(p.span()));
         super::types::property_fetch(c, p.span(), p.object, &p.property, false, Some(allowed));
         return;
-    };
+    }
+    for (name, at) in c.property_names(&p.property) {
+        check_this(c, p, &name, at, write);
+    }
+}
+
+fn check_this(c: &mut Checker, p: &PropertyAccess, name: &[u8], name_line: Span, write: bool) {
     if !c.property_access.this.last().unwrap_or(false) {
         return;
     }
@@ -715,7 +854,7 @@ fn check(c: &mut Checker, p: &PropertyAccess, write: bool) {
     if maybe && !has_static && allowed {
         return;
     }
-    if c.has_expression_type(name) {
+    if c.has_fetch_type(p.object, &p.property) {
         return;
     }
     if (c.level == 0 || c.larastan.is_some())
@@ -723,7 +862,6 @@ fn check(c: &mut Checker, p: &PropertyAccess, write: bool) {
     {
         return;
     }
-    let name_line = p.property.span();
     let display_name = String::from_utf8_lossy(name).into_owned();
     let mut parent = class
         .direct_parent_class
@@ -745,6 +883,9 @@ fn check(c: &mut Checker, p: &PropertyAccess, write: bool) {
         parent = k
             .direct_parent_class
             .and_then(|n| c.codebase.get_class_like(n.as_bytes()));
+    }
+    if c.dynamic_name_exists(p.object, &p.property, name) {
+        return;
     }
     if has_static {
         let declaring = c

@@ -87,6 +87,9 @@ pub struct PropertyResolutionResult {
     pub encountered_null: bool,
     pub encountered_mixed: bool,
     pub has_possibly_defined_property: bool,
+    /// True when a member resolved through `__get`/`__set` without a documented property (e.g. a
+    /// `stdClass` dynamic property): PHPStan's `hasInstanceProperty()` is maybe there, not yes.
+    pub has_undocumented_property: bool,
     /// True when a successfully written extension property cannot subsequently be read.
     pub has_unreadable_property: bool,
     /// True if all resolved properties are non-nullable.
@@ -1212,6 +1215,8 @@ where
                 prop_name,
                 for_assignment,
             );
+
+            result.has_undocumented_property = true;
 
             return Some(ResolvedProperty {
                 lookup_class: None,

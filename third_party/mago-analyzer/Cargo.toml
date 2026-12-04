@@ -102,6 +102,9 @@ version = "=1.62.0"
 [dependencies.memchr]
 version = "2.7.4"
 
+[dependencies.pcre2]
+version = "0.2"
+
 [dependencies.regex]
 version = "1.11.0"
 

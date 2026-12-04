@@ -80,15 +80,24 @@ pub(super) fn remembered_guard(g: &Guard) -> bool {
     !expression_guard(g) && !matches!(g, Guard::File(_))
 }
 
+/// The analyzer's types the guards need, as PHPStan's TypeSpecifier reads them from the scope.
+pub(super) struct Types<'t> {
+    /// The constant strings of an expression's type (`getConstantStrings()`).
+    pub(super) constant_strings: &'t dyn Fn(&Expression) -> Vec<Vec<u8>>,
+    /// Whether an expression's type is a boolean (`isBoolean()->yes()`).
+    pub(super) is_boolean: &'t dyn Fn(&Expression) -> bool,
+}
+
 pub(super) fn truthy(
     expr: &Expression,
     var: &dyn Fn(&[u8]) -> Vec<Guard>,
     resolve: &dyn Fn(&Identifier) -> String,
     function: &dyn Fn(&Identifier) -> String,
+    names: &Types,
 ) -> Vec<Guard> {
-    let mut guards = truthy_of(expr, var, resolve, function);
+    let mut guards = truthy_of(expr, var, resolve, function, names);
     if !compound(expr) {
-        super::property_access::narrowed(expr, true, resolve, &mut guards);
+        super::property_access::narrowed(expr, Some(true), resolve, function, names, &mut guards);
         constant_narrowed(expr, true, resolve, function, &mut guards);
     }
     guards
@@ -114,21 +123,22 @@ fn truthy_of(
     var: &dyn Fn(&[u8]) -> Vec<Guard>,
     resolve: &dyn Fn(&Identifier) -> String,
     function: &dyn Fn(&Identifier) -> String,
+    names: &Types,
 ) -> Vec<Guard> {
     match expr {
-        Expression::Parenthesized(p) => truthy(p.expression, var, resolve, function),
+        Expression::Parenthesized(p) => truthy(p.expression, var, resolve, function, names),
         Expression::UnaryPrefix(u) if matches!(u.operator, UnaryPrefixOperator::Not(_)) => {
-            falsy(u.operand, var, resolve, function)
+            falsy(u.operand, var, resolve, function, names)
         }
         Expression::Binary(b) => match b.operator {
             BinaryOperator::And(_) | BinaryOperator::LowAnd(_) => {
-                let mut g = truthy(b.lhs, var, resolve, function);
-                g.extend(truthy(b.rhs, var, resolve, function));
+                let mut g = truthy(b.lhs, var, resolve, function, names);
+                g.extend(truthy(b.rhs, var, resolve, function, names));
                 g
             }
             BinaryOperator::Or(_) | BinaryOperator::LowOr(_) => both(
-                truthy(b.lhs, var, resolve, function),
-                truthy(b.rhs, var, resolve, function),
+                truthy(b.lhs, var, resolve, function, names),
+                truthy(b.rhs, var, resolve, function, names),
             ),
             BinaryOperator::Instanceof(_) => match (b.lhs, b.rhs) {
                 (Expression::Variable(Variable::Direct(v)), Expression::Identifier(id))
@@ -138,71 +148,58 @@ fn truthy_of(
                 }
                 _ => Vec::new(),
             },
-            BinaryOperator::Identical(_) | BinaryOperator::Equal(_) => {
-                match (bool_literal(b.lhs), bool_literal(b.rhs)) {
-                    (_, Some(true)) => truthy(b.lhs, var, resolve, function),
-                    (Some(true), _) => truthy(b.rhs, var, resolve, function),
-                    (_, Some(false)) => falsy(b.lhs, var, resolve, function),
-                    (Some(false), _) => falsy(b.rhs, var, resolve, function),
-                    _ => Vec::new(),
-                }
-            }
-            BinaryOperator::NotIdentical(_) | BinaryOperator::NotEqual(_) => {
-                match (bool_literal(b.lhs), bool_literal(b.rhs)) {
-                    (_, Some(false)) => truthy(b.lhs, var, resolve, function),
-                    (Some(false), _) => truthy(b.rhs, var, resolve, function),
-                    (_, Some(true)) => falsy(b.lhs, var, resolve, function),
-                    (Some(true), _) => falsy(b.rhs, var, resolve, function),
-                    _ => Vec::new(),
+            BinaryOperator::Identical(_)
+            | BinaryOperator::Equal(_)
+            | BinaryOperator::NotIdentical(_)
+            | BinaryOperator::NotEqual(_)
+            | BinaryOperator::AngledNotEqual(_) => {
+                let equal = matches!(
+                    b.operator,
+                    BinaryOperator::Identical(_) | BinaryOperator::Equal(_)
+                );
+                match compared_context(b, names) {
+                    Some((subject, value)) if value == equal => {
+                        truthy(subject, var, resolve, function, names)
+                    }
+                    Some((subject, _)) => falsy(subject, var, resolve, function, names),
+                    None => Vec::new(),
                 }
             }
             _ => php_version(b, true).into_iter().collect(),
         },
         Expression::Variable(Variable::Direct(v)) => var(v.name),
-        Expression::Assignment(a) => truthy(a.rhs, var, resolve, function),
+        Expression::Assignment(a) => truthy(a.rhs, var, resolve, function, names),
         Expression::Call(Call::Function(call)) => {
             if let Expression::Identifier(id) = call.function
                 && function(id)
                     .trim_start_matches('\\')
                     .eq_ignore_ascii_case("method_exists")
-                && call.argument_list.arguments.len() >= 2
-                && constant_string(
-                    call.argument_list
-                        .arguments
-                        .get(1)
-                        .expect("two arguments")
-                        .value(),
-                    resolve,
+                && is_two_argument_call(call)
+                && let Some([receiver, method]) =
+                    exists_arguments(call, [b"object_or_class", b"method"])
+                && constant_string(method, resolve).is_none()
+                && let (Some(receiver), Some(method)) = (
+                    expression_key(receiver, resolve, function),
+                    expression_key(method, resolve, function),
                 )
-                .is_none()
-                && let Some(key) = expression_key(expr, resolve, &|id| {
-                    let name = function(id);
-                    if name
-                        .trim_start_matches('\\')
-                        .eq_ignore_ascii_case("method_exists")
-                    {
-                        "\\method_exists".into()
-                    } else {
-                        name
-                    }
-                })
             {
-                return vec![Guard::MethodExists(key)];
+                return vec![Guard::MethodExists(exists_call_key(
+                    "method_exists",
+                    &receiver,
+                    &method,
+                ))];
             }
             let Some(guard) = exists_call(call, resolve) else {
                 return Vec::new();
             };
             let mut guards = Vec::new();
             if let Guard::Method(key) = &guard {
-                guards.push(Guard::MethodSource(
-                    key.clone(),
-                    call.argument_list
-                        .arguments
-                        .first()
-                        .expect("exists receiver")
-                        .value()
-                        .span(),
-                ));
+                // `method_exists()`'s receiver by name or position; `is_callable()`'s one argument otherwise
+                let receiver = exists_arguments(call, [b"object_or_class", b"method"])
+                    .map(|[receiver, _]| receiver)
+                    .or_else(|| call.argument_list.arguments.first().map(Argument::value))
+                    .expect("an exists guard has an argument");
+                guards.push(Guard::MethodSource(key.clone(), receiver.span()));
             }
             guards.push(guard);
             guards
@@ -216,10 +213,11 @@ pub(super) fn falsy(
     var: &dyn Fn(&[u8]) -> Vec<Guard>,
     resolve: &dyn Fn(&Identifier) -> String,
     function: &dyn Fn(&Identifier) -> String,
+    names: &Types,
 ) -> Vec<Guard> {
-    let mut guards = falsy_of(expr, var, resolve, function);
+    let mut guards = falsy_of(expr, var, resolve, function, names);
     if !compound(expr) {
-        super::property_access::narrowed(expr, false, resolve, &mut guards);
+        super::property_access::narrowed(expr, Some(false), resolve, function, names, &mut guards);
         constant_narrowed(expr, false, resolve, function, &mut guards);
     }
     guards
@@ -237,7 +235,7 @@ fn contains_call(e: &Expression) -> bool {
     calls.0
 }
 
-fn expression_key(
+pub(super) fn expression_key(
     e: &Expression,
     resolve: &dyn Fn(&Identifier) -> String,
     function: &dyn Fn(&Identifier) -> String,
@@ -269,18 +267,7 @@ fn expression_key(
                     (function(id), &f.argument_list)
                 }
                 Call::Method(m) => {
-                    let method = match &m.method {
-                        ClassLikeMemberSelector::Identifier(id) => {
-                            String::from_utf8_lossy(id.value).into_owned()
-                        }
-                        ClassLikeMemberSelector::Variable(Variable::Direct(v)) => {
-                            format!("{{{}}}", String::from_utf8_lossy(v.name))
-                        }
-                        ClassLikeMemberSelector::Expression(e) => {
-                            object_property_key(e.expression, resolve, function)?
-                        }
-                        _ => return None,
-                    };
+                    let method = member_key(&m.method, resolve, function)?;
                     (format!("{}->{method}", key(m.object)?), &m.argument_list)
                 }
                 Call::StaticMethod(m) => {
@@ -324,12 +311,11 @@ fn expression_key(
         }
         Expression::ArrayAccess(a) => format!("{}[{}]", key(a.array)?, key(a.index)?),
         Expression::ArrayAppend(a) => format!("{}[]", key(a.array)?),
-        Expression::Access(Access::Property(p)) => {
-            let ClassLikeMemberSelector::Identifier(id) = &p.property else {
-                return None;
-            };
-            format!("{}->{}", key(p.object)?, String::from_utf8_lossy(id.value))
-        }
+        Expression::Access(Access::Property(p)) => format!(
+            "{}->{}",
+            key(p.object)?,
+            member_key(&p.property, resolve, function)?
+        ),
         Expression::Access(Access::StaticProperty(p)) => {
             let Variable::Direct(v) = &p.property else {
                 return None;
@@ -346,6 +332,24 @@ static IDENTIFIER: LazyLock<pcre2::bytes::Regex> = LazyLock::new(|| {
         .expect("identifier regexp")
 });
 
+/// A member name as PHPStan's `Printer` writes it: `{'name'}` normalized to `name` by `pObjectProperty()`.
+fn member_key(
+    selector: &ClassLikeMemberSelector,
+    resolve: &dyn Fn(&Identifier) -> String,
+    function: &dyn Fn(&Identifier) -> String,
+) -> Option<String> {
+    Some(match selector {
+        ClassLikeMemberSelector::Identifier(id) => String::from_utf8_lossy(id.value).into_owned(),
+        ClassLikeMemberSelector::Variable(Variable::Direct(v)) => {
+            format!("{{{}}}", String::from_utf8_lossy(v.name))
+        }
+        ClassLikeMemberSelector::Expression(e) => {
+            object_property_key(e.expression, resolve, function)?
+        }
+        _ => return None,
+    })
+}
+
 fn object_property_key(
     e: &Expression,
     resolve: &dyn Fn(&Identifier) -> String,
@@ -359,6 +363,18 @@ fn object_property_key(
         }
         e => format!("{{{}}}", expression_key(e, resolve, function)?),
     })
+}
+
+/// The member a constant string names, as `object_property_key()` prints that string literal.
+pub(super) fn named_member_key(name: &[u8]) -> String {
+    if IDENTIFIER.is_match(name).expect("byte regexp") {
+        String::from_utf8_lossy(name).into_owned()
+    } else {
+        format!(
+            "{{string({})}}",
+            name.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        )
+    }
 }
 
 fn constant_key(
@@ -431,21 +447,22 @@ fn falsy_of(
     var: &dyn Fn(&[u8]) -> Vec<Guard>,
     resolve: &dyn Fn(&Identifier) -> String,
     function: &dyn Fn(&Identifier) -> String,
+    names: &Types,
 ) -> Vec<Guard> {
     match expr {
-        Expression::Parenthesized(p) => falsy(p.expression, var, resolve, function),
+        Expression::Parenthesized(p) => falsy(p.expression, var, resolve, function, names),
         Expression::UnaryPrefix(u) if matches!(u.operator, UnaryPrefixOperator::Not(_)) => {
-            truthy(u.operand, var, resolve, function)
+            truthy(u.operand, var, resolve, function, names)
         }
         Expression::Binary(b) => match b.operator {
             BinaryOperator::Or(_) | BinaryOperator::LowOr(_) => {
-                let mut g = falsy(b.lhs, var, resolve, function);
-                g.extend(falsy(b.rhs, var, resolve, function));
+                let mut g = falsy(b.lhs, var, resolve, function, names);
+                g.extend(falsy(b.rhs, var, resolve, function, names));
                 g
             }
             BinaryOperator::And(_) | BinaryOperator::LowAnd(_) => both(
-                falsy(b.lhs, var, resolve, function),
-                falsy(b.rhs, var, resolve, function),
+                falsy(b.lhs, var, resolve, function, names),
+                falsy(b.rhs, var, resolve, function, names),
             ),
             BinaryOperator::Instanceof(_) => match (b.lhs, b.rhs) {
                 (Expression::Variable(Variable::Direct(v)), Expression::Identifier(id))
@@ -458,15 +475,18 @@ fn falsy_of(
             BinaryOperator::Identical(_)
             | BinaryOperator::Equal(_)
             | BinaryOperator::NotIdentical(_)
-            | BinaryOperator::NotEqual(_) => {
-                let flipped = matches!(
+            | BinaryOperator::NotEqual(_)
+            | BinaryOperator::AngledNotEqual(_) => {
+                let equal = matches!(
                     b.operator,
                     BinaryOperator::Identical(_) | BinaryOperator::Equal(_)
                 );
-                match (bool_literal(b.lhs), bool_literal(b.rhs)) {
-                    (_, Some(v)) if v != flipped => truthy(b.lhs, var, resolve, function),
-                    (Some(v), _) if v != flipped => truthy(b.rhs, var, resolve, function),
-                    _ => Vec::new(),
+                match compared_context(b, names) {
+                    Some((subject, value)) if value != equal => {
+                        truthy(subject, var, resolve, function, names)
+                    }
+                    Some((subject, _)) => falsy(subject, var, resolve, function, names),
+                    None => Vec::new(),
                 }
             }
             _ => php_version(b, false).into_iter().collect(),
@@ -551,6 +571,130 @@ fn bool_literal(e: &Expression) -> Option<bool> {
     }
 }
 
+/// The two arguments of `method_exists()`/`property_exists()` by parameter name or position, as PHPStan's
+/// `ArgumentsNormalizer` hands them to the type-specifying extensions; none with an unpacked argument.
+pub(super) fn exists_arguments<'e, 'arena>(
+    call: &'e FunctionCall<'arena>,
+    [first, second]: [&[u8]; 2],
+) -> Option<[&'e Expression<'arena>; 2]> {
+    // the extensions read arguments 0 and 1: an unpacked argument there hides them, one after them does not
+    if call
+        .argument_list
+        .arguments
+        .iter()
+        .take(2)
+        .any(|a| matches!(a, Argument::Positional(p) if p.ellipsis.is_some()))
+    {
+        return None;
+    }
+    Some([
+        super::assign::normalized_arg(&call.argument_list, 0, first)?,
+        super::assign::normalized_arg(&call.argument_list, 1, second)?,
+    ])
+}
+
+/// A guard keyed by the call itself: the extensions remember the call with all its arguments (`getRawArgs()`) and
+/// the rules ask for the two-argument one, so any other call is never matched.
+pub(super) fn is_two_argument_call(call: &FunctionCall) -> bool {
+    call.argument_list.arguments.len() == 2
+}
+
+/// The remembered `\method_exists($receiver, $name)`/`\property_exists($object, $name)` call with a dynamic name.
+pub(super) fn exists_call_key(function: &str, receiver: &str, selector: &str) -> String {
+    format!("\\{function}({receiver}, {selector})")
+}
+
+/// The context a comparison gives its other side: a boolean constant (`===`, `!==`, `==`, `!=`), or in a loose
+/// comparison the boolean value of a constant other than `null` and `''` (`IdenticalNarrowingHelper::specifyEqual()`).
+fn compared_context<'e, 'arena>(
+    b: &'e Binary<'arena>,
+    types: &Types,
+) -> Option<(&'e Expression<'arena>, bool)> {
+    let loose = matches!(
+        b.operator,
+        BinaryOperator::Equal(_) | BinaryOperator::NotEqual(_) | BinaryOperator::AngledNotEqual(_)
+    );
+    // a loose comparison gives the other side the constant's boolean value only when that side is a boolean
+    // (`$rightType->isBoolean()->yes()`)
+    let value = |e: &Expression, subject: &Expression| {
+        bool_literal(e).or_else(|| {
+            (loose && (types.is_boolean)(subject))
+                .then(|| loose_boolean(e))
+                .flatten()
+        })
+    };
+    match (value(b.lhs, b.rhs), value(b.rhs, b.lhs)) {
+        (_, Some(v)) => Some((b.lhs, v)),
+        (Some(v), _) => Some((b.rhs, v)),
+        _ => None,
+    }
+}
+
+/// A construct whose value is a bool by the language, whatever the level (the type map holds comparison operands
+/// only from level 2): `isset`, `empty`, `!`, comparisons other than `<=>`, `instanceof`, logical operators.
+fn always_boolean(e: &Expression) -> bool {
+    match super::types::flow::unparen(e) {
+        Expression::Construct(Construct::Isset(_) | Construct::Empty(_))
+        | Expression::Literal(Literal::True(_) | Literal::False(_)) => true,
+        Expression::UnaryPrefix(u) => matches!(u.operator, UnaryPrefixOperator::Not(_)),
+        Expression::Binary(b) => {
+            (b.operator.is_comparison() && !matches!(b.operator, BinaryOperator::Spaceship(_)))
+                || b.operator.is_instanceof()
+                || matches!(
+                    b.operator,
+                    BinaryOperator::And(_)
+                        | BinaryOperator::LowAnd(_)
+                        | BinaryOperator::Or(_)
+                        | BinaryOperator::LowOr(_)
+                        | BinaryOperator::LowXor(_)
+                )
+        }
+        _ => false,
+    }
+}
+
+fn loose_boolean(e: &Expression) -> Option<bool> {
+    match super::types::flow::unparen(e) {
+        Expression::Literal(Literal::Integer(i)) => Some(i.value? != 0),
+        Expression::Literal(Literal::Float(f)) => Some(f.value.0 != 0.0),
+        Expression::Literal(Literal::String(s)) => match s.value? {
+            b"" => None,
+            v => Some(v != b"0"),
+        },
+        Expression::Array(a) => array_is_non_empty(a.elements.iter()),
+        Expression::LegacyArray(a) => array_is_non_empty(a.elements.iter()),
+        _ => None,
+    }
+}
+
+/// Whether an array literal is non-empty once its spreads are unpacked: `[...$x, 1]` surely is, `[...[]]` surely
+/// is not, `[...$x]` is unknown.
+fn array_is_non_empty<'e, 'arena: 'e>(
+    elements: impl Iterator<Item = &'e ArrayElement<'arena>>,
+) -> Option<bool> {
+    let mut known = true;
+    for element in elements {
+        match element {
+            ArrayElement::KeyValue(_) | ArrayElement::Value(_) => return Some(true),
+            ArrayElement::Variadic(v) => match super::types::flow::unparen(v.value) {
+                Expression::Array(a) => match array_is_non_empty(a.elements.iter()) {
+                    Some(true) => return Some(true),
+                    Some(false) => {}
+                    None => known = false,
+                },
+                Expression::LegacyArray(a) => match array_is_non_empty(a.elements.iter()) {
+                    Some(true) => return Some(true),
+                    Some(false) => {}
+                    None => known = false,
+                },
+                _ => known = false,
+            },
+            ArrayElement::Missing(_) => known = false,
+        }
+    }
+    known.then_some(false)
+}
+
 fn exists_call(call: &FunctionCall, resolve: &dyn Fn(&Identifier) -> String) -> Option<Guard> {
     let Expression::Identifier(id) = call.function else {
         return None;
@@ -560,13 +704,13 @@ fn exists_call(call: &FunctionCall, resolve: &dyn Fn(&Identifier) -> String) -> 
         _ => resolve(id),
     }
     .to_ascii_lowercase();
-    let arg = call.argument_list.arguments.first()?.value();
     if name.trim_start_matches('\\') == "method_exists" {
-        let class = method_receiver(arg, resolve)?;
-        let method = call.argument_list.arguments.get(1)?.value();
+        let [receiver, method] = exists_arguments(call, [b"object_or_class", b"method"])?;
+        let class = method_receiver(receiver, resolve)?;
         let method = constant_string(method, resolve)?;
         return Some(Guard::Method(format!("{class}::{method}")));
     }
+    let arg = call.argument_list.arguments.first()?.value();
     if name.trim_start_matches('\\') == "is_callable" {
         return super::method_callable::literal_guard(arg, resolve).map(Guard::Method);
     }
@@ -734,6 +878,15 @@ impl<'arena> Checker<'_, 'arena> {
             &|v| self.vars.get(v).cloned().unwrap_or_default(),
             &|id| self.resolved(id),
             &|id| self.guard_function_name(id),
+            &Types {
+                constant_strings: &|e| self.constant_strings_of(e),
+                is_boolean: &|e| {
+                    always_boolean(e)
+                        || self
+                            .phpstan_type_at(e.span())
+                            .is_some_and(|t| t.is_boolean().yes())
+                },
+            },
         );
         guards.extend(super::include_file::guards(self, e, true));
         guards
@@ -745,6 +898,15 @@ impl<'arena> Checker<'_, 'arena> {
             &|v| self.vars.get(v).cloned().unwrap_or_default(),
             &|id| self.resolved(id),
             &|id| self.guard_function_name(id),
+            &Types {
+                constant_strings: &|e| self.constant_strings_of(e),
+                is_boolean: &|e| {
+                    always_boolean(e)
+                        || self
+                            .phpstan_type_at(e.span())
+                            .is_some_and(|t| t.is_boolean().yes())
+                },
+            },
         );
         guards.extend(super::include_file::guards(self, e, false));
         guards
@@ -771,6 +933,21 @@ impl<'arena> Checker<'_, 'arena> {
             .contains(&Guard::Function(name.trim_start_matches('\\').to_string()))
     }
 
+    /// The key `hasExpressionType()` looks up for a property fetch.
+    pub(super) fn property_fetch_key(
+        &self,
+        object: &Expression,
+        selector: &ClassLikeMemberSelector,
+    ) -> Option<Guard> {
+        let resolve = |id: &Identifier| self.resolved(id);
+        let function = |id: &Identifier| self.guard_function_name(id);
+        Some(Guard::Expr(format!(
+            "{}->{}",
+            expression_key(object, &resolve, &function)?,
+            member_key(selector, &resolve, &function)?
+        )))
+    }
+
     pub(super) fn assignment_key(&self, e: &Expression) -> Option<String> {
         expression_key(e, &|id| self.resolved(id), &|id| {
             self.guard_function_name(id)
@@ -783,6 +960,40 @@ impl<'arena> Checker<'_, 'arena> {
         selector: &Expression,
         name: &str,
     ) -> bool {
+        self.in_dynamic_exists(
+            "method_exists",
+            receiver,
+            selector,
+            name,
+            |guard, call| matches!(guard, Guard::MethodExists(key) if key == call),
+        )
+    }
+
+    /// `property_exists($object, $name)` known true for a fetch by an expression name, as
+    /// `AccessPropertiesCheck::processSingleProperty()` asks it.
+    pub(super) fn in_dynamic_property_exists(
+        &self,
+        object: &Expression,
+        selector: &Expression,
+        name: &str,
+    ) -> bool {
+        self.in_dynamic_exists(
+            "property_exists",
+            object,
+            selector,
+            name,
+            |guard, call| matches!(guard, Guard::Expr(key) if key == call),
+        )
+    }
+
+    fn in_dynamic_exists(
+        &self,
+        function: &str,
+        receiver: &Expression,
+        selector: &Expression,
+        name: &str,
+        known: impl Fn(&Guard, &str) -> bool,
+    ) -> bool {
         let key = |e| {
             expression_key(e, &|id| self.resolved(id), &|id| {
                 self.guard_function_name(id)
@@ -791,16 +1002,22 @@ impl<'arena> Checker<'_, 'arena> {
         let (Some(receiver), Some(selector)) = (key(receiver), key(selector)) else {
             return false;
         };
-        let call = format!("\\method_exists({receiver}, {selector})");
+        let call = exists_call_key(function, &receiver, &selector);
         self.guards.iter().any(|guard| match guard {
-            Guard::MethodExists(key) => *key == call,
             Guard::ExprWhen(key, missing) if *key == call => missing.iter().all(|path| {
                 path.iter().any(|(key, values)| {
                     *key == selector && !values.iter().any(|value| value == name)
                 })
             }),
-            _ => false,
+            guard => known(guard, &call),
         })
+    }
+
+    /// The constant strings of an expression's type, for `PropertyExistsTypeSpecifyingExtension`.
+    fn constant_strings_of(&self, e: &Expression) -> Vec<Vec<u8>> {
+        self.phpstan_type_at(e.span())
+            .map(|t| t.constant_strings())
+            .unwrap_or_default()
     }
 
     pub(super) fn with_guards(&mut self, extra: Vec<Guard>, body: impl FnOnce(&mut Self)) {
