@@ -37,6 +37,7 @@ use mago_bytes::BytesDisplay;
 #[path = "variable_scope.rs"]
 mod variable_scope;
 pub use variable_scope::{VariableCertainty, VariableScope, VariableState};
+pub(crate) use variable_scope::equal_types;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum BreakContext {

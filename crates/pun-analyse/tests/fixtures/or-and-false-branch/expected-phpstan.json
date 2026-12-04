@@ -1,0 +1,96 @@
+{
+ "phpstan": "2.3.5",
+ "level": 6,
+ "errors": [
+  {
+   "file": "branches.php",
+   "line": 28,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed"
+  },
+  {
+   "file": "branches.php",
+   "line": 29,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed"
+  },
+  {
+   "file": "branches.php",
+   "line": 32,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: float|int|numeric-string"
+  },
+  {
+   "file": "branches.php",
+   "line": 33,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed~(float|int|numeric-string)"
+  },
+  {
+   "file": "branches.php",
+   "line": 37,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed~(float|int|numeric-string)"
+  },
+  {
+   "file": "branches.php",
+   "line": 38,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: float|int|numeric-string"
+  },
+  {
+   "file": "branches.php",
+   "line": 49,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: float|int|numeric-string"
+  },
+  {
+   "file": "branches.php",
+   "line": 50,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed~(float|int|numeric-string)"
+  },
+  {
+   "file": "branches.php",
+   "line": 61,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: float|int|numeric-string"
+  },
+  {
+   "file": "branches.php",
+   "line": 65,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int"
+  },
+  {
+   "file": "branches.php",
+   "line": 77,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int|null"
+  },
+  {
+   "file": "branches.php",
+   "line": 91,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int"
+  },
+  {
+   "file": "branches.php",
+   "line": 104,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int"
+  },
+  {
+   "file": "branches.php",
+   "line": 117,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int"
+  },
+  {
+   "file": "branches.php",
+   "line": 137,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int"
+  }
+ ]
+}

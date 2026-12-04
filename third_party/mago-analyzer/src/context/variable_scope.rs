@@ -186,7 +186,7 @@ fn certainty(
 }
 
 /// ExpressionTypeHolder::equalTypes does not compare the holder's certainty.
-fn equal_types(left: &TUnion, right: &TUnion) -> bool {
+pub(crate) fn equal_types(left: &TUnion, right: &TUnion) -> bool {
     let without_certainty = |ty: &TUnion| {
         let mut ty = ty.clone();
         ty.set_possibly_undefined(false, None);

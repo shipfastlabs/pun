@@ -3,6 +3,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use mago_algebra::AssertionMap;
+use mago_algebra::assertion_set::AssertionSet;
+use mago_algebra::assertion_set::and_assertion_sets;
+use mago_algebra::assertion_set::negate_assertion_set;
 use mago_codex::assertion::Assertion;
 use mago_codex::ttype::TType;
 use mago_codex::ttype::union::TUnion;
@@ -259,9 +262,10 @@ pub(crate) fn record_boolean_scopes<'ctx, A: Arena>(
 }
 
 /// BooleanNarrowingHelper::specifyConjunction()'s holders in the falsey context of `A && B`: while A's specified
-/// expression keeps its A-true type, B's specified expressions keep their B-false types, and the other way round
-/// (`if ($n >= 10 && !$u->v) return;` then `$n >= 20` proves `$u->v`). A side that is itself a conjunction cannot be
-/// split (isUnsplittableCompoundHolderSide()); a condition of several expressions is not built.
+/// expression keeps a type that proves A true (the negation of A's falsey narrowing), B's specified expressions keep
+/// their B-false types, and the other way round (`if ($n >= 10 && !$u->v) return;` then `$n >= 20` proves `$u->v`).
+/// A side that is itself a conjunction cannot be split (isUnsplittableCompoundHolderSide()); a condition of several
+/// expressions is not built.
 fn conjunction_holders<'ctx, A: Arena>(
     context: &mut Context<'ctx, '_, A>,
     artifacts: &AnalysisArtifacts,
@@ -311,24 +315,50 @@ fn conjunction_holders<'ctx, A: Arena>(
             false,
         );
         let keys: Vec<Word> = assertions.keys().copied().filter(|key| trackable(key)).collect();
-        Some((scope, keys))
+        Some((scope, keys, assertions))
     };
-    let mut add = |guard: Option<(BlockContext<'ctx>, Vec<Word>)>,
-                   condition: Option<(BlockContext<'ctx>, Vec<Word>)>,
-                   target: Option<(BlockContext<'ctx>, Vec<Word>)>| {
-        let (Some((guard_scope, _)), Some((_, conditions)), Some((target_scope, targets))) = (guard, condition, target)
-        else {
+    let mut add = |context: &mut Context<'ctx, '_, A>,
+                   condition: Option<(BlockContext<'ctx>, Vec<Word>, AssertionMap<Word, AssertionSet>)>,
+                   target: Option<(BlockContext<'ctx>, Vec<Word>, AssertionMap<Word, AssertionSet>)>| {
+        let (Some((_, conditions, falsey_assertions)), Some((target_scope, targets, _))) = (condition, target) else {
             return;
         };
         // buildConditionalHolderRecipe() takes its condition entries from the side's falsey narrowing (the recipe
         // inverts them back): a disjunction side whose falsey narrowing names several expressions is one condition
         // of several entries, which is not built here.
         let [guard] = conditions.as_slice() else { return };
+        let (Some(scope_type), Some(falsey)) = (left.locals.get(guard), falsey_assertions.get(guard)) else {
+            return;
+        };
+        // ConditionalExpressionHolderRecipe::evaluate() inverts the falsey narrowing: a sure type is removed from the
+        // scope type, a sure-not type intersected with it. The side's truthy narrowing is not the condition: a
+        // disjunction side (`!is_numeric($a) || (float) $a === 0.0`) is true for more values than it names, and leaves
+        // `$a` mixed. A condition that removes nothing is dropped.
+        // PHPStan keeps one sure type per expression, so a condition repeated by `p($a) || p($a)` counts once; the
+        // distribution of the negation multiplies the clause lengths, bounded as negate_formula() bounds it.
+        let falsey = and_assertion_sets(Vec::new(), falsey.clone());
+        let size = falsey.iter().try_fold(1usize, |size, clause| size.checked_mul(clause.len()));
+        if size.is_none_or(|size| size > usize::from(context.settings.algebra_thresholds().negation_complexity)) {
+            return;
+        }
+        let negated = negate_assertion_set(falsey);
+        if negated.iter().any(|clause| clause.is_empty() || clause.iter().any(|a| matches!(a, Assertion::Any))) {
+            return;
+        }
+        let mut guard_scope = left.clone();
+        reconcile_keyed_types(
+            context,
+            &AssertionMap::from_iter([(*guard, negated)]),
+            AssertionMap::default(),
+            &mut guard_scope,
+            &mut WordSet::default(),
+            &WordSet::default(),
+            &binary.span(),
+            false,
+            false,
+        );
         let Some(guard_type) = guard_scope.locals.get(guard) else { return };
-        // ConditionalExpressionHolderRecipe::evaluate() drops a condition that leaves its expression's type as it
-        // was (`$count` stays mixed while `!is_numeric($count) || ...` is true): such a guard would hold for every
-        // value, and the holder would narrow the target whichever side of the conjunction was false (#202).
-        if left.locals.get(guard).is_some_and(|before| before == guard_type) {
+        if crate::context::block::equal_types(guard_type, scope_type) {
             return;
         }
         for target in targets.iter().filter(|target| *target != guard) {
@@ -340,16 +370,14 @@ fn conjunction_holders<'ctx, A: Arena>(
     // Both sides are specified on the scope before the conjunction's narrowing, as SpecifiedTypes are: a side's
     // types must not carry what the other side being true implied.
     if !is_and(binary.rhs) {
-        let guard = specify(context, left, binary.lhs, true);
         let condition = specify(context, left, binary.lhs, false);
         let target = specify(context, left, binary.rhs, false);
-        add(guard, condition, target);
+        add(context, condition, target);
     }
     if !is_and(binary.lhs) {
-        let guard = specify(context, left, binary.rhs, true);
         let condition = specify(context, left, binary.rhs, false);
         let target = specify(context, left, binary.lhs, false);
-        add(guard, condition, target);
+        add(context, condition, target);
     }
 }
 

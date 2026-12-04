@@ -3768,10 +3768,18 @@ narrowed by the expression's truthy specification. `statement/function_like/mod.
 
 `utils/conditional.rs` `conjunction_holders()` and `context/variable_scope.rs`
 `VariableState::add_expression_condition()`: BooleanNarrowingHelper::specifyConjunction()'s holders in the falsey
-scope of `A && B`. While A's single specified expression keeps its A-true type, B's specified expressions keep their
-B-false types, and the other way round. After `if ($n >= 10 && ! $u->v) { return; }`, `$n >= 20` proves `$u->v`.
-As buildConditionalHolderRecipe(), the condition is the side's falsey narrowing: a side whose falsey narrowing names
-several expressions (a disjunction such as `($a && $b) || $c`) builds no holder.
+scope of `A && B`. While A's single specified expression keeps a type that proves A true, B's specified expressions
+keep their B-false types, and the other way round. After `if ($n >= 10 && ! $u->v) { return; }`, `$n >= 20` proves
+`$u->v`. As buildConditionalHolderRecipe(), the condition is the side's falsey narrowing: a side whose falsey narrowing
+names several expressions (a disjunction such as `($a && $b) || $c`) builds no holder. As
+ConditionalExpressionHolderRecipe::evaluate() inverts that falsey narrowing (a sure type removed, a sure-not type
+intersected), the guard type is the expression's type reconciled with the negation of its falsey assertions
+(`negate_assertion_set()`), not the side's truthy narrowing, and a guard equal to the scope type builds no holder: the
+truthy narrowing of `! is_numeric($a) || (float) $a === 0.0` leaves `$a` mixed, so a holder guarded by it fired on
+every value (#202). Subtracting the falsey type instead loses precision where the reconciler cannot write the
+complement (`string` without `''|'0'`, `mixed` without `int`). Repeated falsey clauses are dropped first
+(`and_assertion_sets()`), as PHPStan keeps one sure type per expression, and a negation whose distribution exceeds
+`negation_complexity` builds no holder: `p($a) || p($a) || ...` would otherwise give 2^n clauses.
 
 ## array_key_exists() of mixed
 
