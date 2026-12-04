@@ -351,7 +351,8 @@ pub fn infer_initializer_with_codebase(
         codebase: Some(codebase),
         php_version,
     };
-    infer_with_constant_sources(&context, scope, expression, enclosing_class, Some(&codebase.constants), None)
+    // Pun: lookups below record each constant (crate::reads)
+    infer_with_constant_sources(&context, scope, expression, enclosing_class, Some(codebase.constants.unrecorded()), None)
 }
 
 struct InferenceContext<'ctx, 'arena> {
@@ -1075,9 +1076,13 @@ fn infer_constant<'ctx, 'arena>(
     };
 
     if let Some(constants) = constants_map {
-        let selected = constants.get(&ascii_lowercase_constant_name_word(fqn)).or_else(|| {
+        let lookup = |name: Word| {
+            crate::reads::record_constant(name);
+            constants.get(&name)
+        };
+        let selected = lookup(ascii_lowercase_constant_name_word(fqn)).or_else(|| {
             (!constant.value().contains(&b'\\') && !names.is_imported(constant))
-                .then(|| constants.get(&ascii_lowercase_constant_name_word(constant.value())))
+                .then(|| lookup(ascii_lowercase_constant_name_word(constant.value())))
                 .flatten()
         });
         if let Some(selected) = selected.filter(|k| !k.flags.is_built_in()) {
@@ -1102,7 +1107,9 @@ fn infer_constant<'ctx, 'arena>(
             (constant.is_local() && !names.is_imported(constant) && fqn != constant.value()).then(|| constant.value());
 
         for name in std::iter::once(fqn).chain(global_fallback) {
-            if let Some(constant_metadata) = constants.get(&ascii_lowercase_constant_name_word(name))
+            let normalized_name = ascii_lowercase_constant_name_word(name);
+            crate::reads::record_constant(normalized_name);
+            if let Some(constant_metadata) = constants.get(&normalized_name)
                 && let Some(inferred_type) = &constant_metadata.inferred_type
             {
                 return Some(inferred_type.clone());

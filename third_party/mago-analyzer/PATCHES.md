@@ -4930,3 +4930,10 @@ if ($isFallback) { $stored = 60; }` still tied `$isFallback` to `$stored === nul
 { return 0; }` `! $isFallback` was reported as always true (shipfastlabs/pun#262). PHPStan's
 `MutatingScope::assignVariable()` drops a conditional expression that depends on the assigned variable.
 `crates/pun-analyse/tests/reassigned_dependency.rs` covers it against PHPStan 2.3.5.
+
+## Recorded subclass reads
+
+`statement/class_like/mod.rs` and `reconciler/negated_assertion_reconciler.rs` read a class's `child_class_likes`
+directly; each now records the class's descendants through `mago_codex::reads::record_descendants()` first, so Pun's
+analyse result cache analyses a file again when a subclass is added or removed (mago-codex's PATCHES.md, "Recorded
+codebase reads"). Behaviour is unchanged.
