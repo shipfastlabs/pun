@@ -656,11 +656,15 @@ fn group_of(id: &str) -> &str {
     id.split('/').nth(1).unwrap()
 }
 
+/// `name` without its `<command>/` prefix: `lint/style/x` and `style/x` name the same lint rule.
+pub(crate) fn rule_name<'a>(command: &str, name: &'a str) -> &'a str {
+    (name.strip_prefix(command))
+        .and_then(|r| r.strip_prefix('/'))
+        .unwrap_or(name)
+}
+
 pub(crate) fn rule_id(path: &Path, command: &str, name: &str) -> Result<String> {
-    let id = match name.strip_prefix(command).and_then(|r| r.strip_prefix('/')) {
-        Some(_) => name.to_string(),
-        None => format!("{command}/{name}"),
-    };
+    let id = format!("{command}/{}", rule_name(command, name));
     if fixer_of(command, name).is_some() || rules().iter().any(|(r, _)| *r == id) {
         return Ok(id);
     }

@@ -3,7 +3,7 @@ title: pun config
 description: Show the resolved config.
 ---
 
-Show the final config after presets, sets, extensions and your settings.
+Show the final config after presets, sets, extensions, the files `pun.toml` [extends](/docs/configuration/pun-toml#sharing-a-config-with-extends) and your settings.
 
 ## Usage
 
@@ -31,7 +31,7 @@ pun config --preset psr12
 - Lists only the rules that are on, with levels and options.
 - Shows each extension as `"on"` or `"off"`.
 - Shows the PHP version: your setting, else the lowest `require.php` allows, else 8.3.
-- Starts with a comment naming the config files it read.
+- In TOML, starts with a comment naming the config files it read: the Composer files, `pun.toml`, then each file `pun.toml` extends.
 - Changes nothing.
 
 ## Limitations
