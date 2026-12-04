@@ -1,0 +1,418 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "accessories.php",
+   "line": 14,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "accessories.php",
+   "line": 15,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "accessories.php",
+   "line": 16,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "intersections.php",
+   "line": 17,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "intersections.php",
+   "line": 18,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "intersections.php",
+   "line": 19,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "intersections.php",
+   "line": 20,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "intersections.php",
+   "line": 21,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "intersections.php",
+   "line": 21,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: true",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 16,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 19,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 22,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 25,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 38,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 39,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 40,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 41,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 42,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 43,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 44,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string|non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 45,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string|non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 46,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string|non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 47,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string|non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 48,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 49,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 64,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&literal-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 67,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&literal-string&non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 70,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&literal-string&lowercase-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 72,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string&literal-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 73,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: (callable-string&literal-string)|(literal-string&non-falsy-string)",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 74,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: (callable-string&literal-string)|(literal-string&non-falsy-string)",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 75,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: literal-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 76,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: literal-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 77,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: (callable-string&literal-string&non-empty-string)|(literal-string&non-falsy-string)",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 19,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: true",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 20,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: bool",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 21,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: true",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 22,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: true",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 23,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: true",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 24,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: true",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 25,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": "Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your %configurationFile%."
+  },
+  {
+   "file": "truthiness.php",
+   "line": 27,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": "Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your %configurationFile%."
+  },
+  {
+   "file": "truthiness.php",
+   "line": 28,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 29,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": "Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your %configurationFile%."
+  },
+  {
+   "file": "truthiness.php",
+   "line": 30,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ''",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 30,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 31,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: *NEVER*",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 31,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "truthiness.php",
+   "line": 31,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 16,
+   "identifier": "parameter.unresolvableType",
+   "message": "PHPDoc tag @param for parameter $a contains unresolvable type.",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 16,
+   "identifier": "parameter.unresolvableType",
+   "message": "PHPDoc tag @param for parameter $u contains unresolvable type.",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 18,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: string",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 20,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: string",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 22,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": "Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your %configurationFile%."
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 23,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: null",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 24,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: false",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 25,
+   "identifier": "booleanAnd.rightAlwaysTrue",
+   "message": "Right side of && is always true.",
+   "tip": "Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your %configurationFile%."
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 27,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "unresolvable.php",
+   "line": 28,
+   "identifier": "booleanNot.alwaysFalse",
+   "message": "Negated boolean expression is always false.",
+   "tip": null
+  }
+ ]
+}

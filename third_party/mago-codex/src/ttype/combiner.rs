@@ -1778,13 +1778,28 @@ fn has_array_or_derived_types(combination: &TypeCombination) -> bool {
         || !combination.derived_types.is_empty()
 }
 
+/// Pun: PHPStan's callable accessory does not imply non-empty-string or non-falsy-string (`CallableType` answers
+/// maybe), so a callable input joins a container's explicit accessory only when it carries that accessory itself.
+/// The comparator keeps the implied guarantees, because PHPStan accepts a `callable-string` argument there.
+fn callable_accessories_contain(container: &TString, input: &TString) -> bool {
+    !input.is_callable
+        || ((!container.has_non_falsy_accessory() || input.has_non_falsy_accessory())
+            && (!container.has_non_empty_accessory()
+                || input.has_non_empty_accessory()
+                || input.has_non_falsy_accessory()))
+}
+
 fn combine_string_scalars(left: TString, right: TString, codebase: &CodebaseMetadata) -> Option<TString> {
     let left_atomic = TAtomic::Scalar(TScalar::String(left));
     let right_atomic = TAtomic::Scalar(TScalar::String(right));
-    if atomic_comparator::is_contained_by(codebase, &left_atomic, &right_atomic, false, &mut ComparisonResult::new()) {
+    if callable_accessories_contain(&right, &left)
+        && atomic_comparator::is_contained_by(codebase, &left_atomic, &right_atomic, false, &mut ComparisonResult::new())
+    {
         return Some(right);
     }
-    if atomic_comparator::is_contained_by(codebase, &right_atomic, &left_atomic, false, &mut ComparisonResult::new()) {
+    if callable_accessories_contain(&left, &right)
+        && atomic_comparator::is_contained_by(codebase, &right_atomic, &left_atomic, false, &mut ComparisonResult::new())
+    {
         return Some(left);
     }
 
@@ -1798,8 +1813,17 @@ fn combine_string_scalars(left: TString, right: TString, codebase: &CodebaseMeta
             {
                 return Some(TString::general_with_props(false, false, false, false, other.casing));
             }
-            if value == b"0" && other.get_known_literal_value().is_none() && other.is_truthy() {
-                other.is_truthy = false;
+            // Pun: PHPStan absorbs `'0'` only by dropping an explicit non-falsy-string accessory
+            // (`TypeCombinator::downgradeNonFalsyStringToNonEmpty()`); a callable string is truthy without one.
+            // `callable-string&non-falsy-string|'0'` is `callable-string`: the callable string keeps its implied
+            // guarantees, and PHPStan describes it without the non-empty-string the downgrade adds.
+            if value == b"0" && other.get_known_literal_value().is_none() && other.has_non_falsy_accessory() {
+                if other.is_callable {
+                    other.is_truthy_implied = true;
+                    other.is_non_empty_implied = true;
+                } else {
+                    other.is_truthy = false;
+                }
                 other.is_non_empty = true;
                 return Some(other);
             }

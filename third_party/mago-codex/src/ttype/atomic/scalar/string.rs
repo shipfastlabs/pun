@@ -40,9 +40,12 @@ pub struct TString {
     pub is_truthy: bool,
     /// Is this string *guaranteed* (by analysis or literal value) to be non-empty?
     pub is_non_empty: bool,
-    /// Nonemptiness follows from numericness, without an independent non-empty accessory.
+    /// Nonemptiness follows from numericness or callability, without an independent non-empty accessory.
     #[cfg_attr(feature = "serde", serde(default))]
     pub is_non_empty_implied: bool,
+    /// Truthiness follows from callability, without an independent non-falsy accessory.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub is_truthy_implied: bool,
     /// Is this string known to be callable (a valid function/method name)?
     pub is_callable: bool,
     /// What is the casing of this string? This is tracked separately from literal value to allow for non-literal strings that are known to be lowercase or uppercase.
@@ -89,15 +92,29 @@ impl TString {
     pub const fn new(
         literal: Option<TStringLiteral>,
         is_numeric: bool,
-        is_truthy: bool,
+        mut is_truthy: bool,
         mut is_non_empty: bool,
         is_callable: bool,
         casing: TStringCasing,
     ) -> Self {
-        let is_non_empty_implied = is_numeric && !is_non_empty;
-        is_non_empty |= is_numeric || is_truthy || is_callable;
+        // Pun: a callable string is non-falsy, but PHPStan keeps an explicit `non-empty-string` or
+        // `non-falsy-string` accessory beside `callable-string`, so the implied guarantees are marked.
+        let is_truthy_implied = is_callable && !is_truthy;
+        let is_non_empty_implied = (is_numeric || is_callable) && !is_non_empty;
+        is_truthy |= is_callable;
+        is_non_empty |= is_numeric || is_truthy;
 
-        Self { literal, is_numeric, decimal_integer: None, is_truthy, is_non_empty, is_non_empty_implied, is_callable, casing }
+        Self {
+            literal,
+            is_numeric,
+            decimal_integer: None,
+            is_truthy,
+            is_non_empty,
+            is_non_empty_implied,
+            is_truthy_implied,
+            is_callable,
+            casing,
+        }
     }
 
     /// Creates an instance representing the general `string` type (not known literal, no guaranteed props).
@@ -159,16 +176,20 @@ impl TString {
     #[inline]
     #[must_use]
     pub const fn callable_with_casing(casing: TStringCasing) -> Self {
-        Self::new(None, false, true, true, true, casing)
+        Self::new(None, false, false, false, true, casing)
     }
 
     /// Returns a copy with the `is_callable` flag set.
     #[inline]
     #[must_use]
     pub fn as_callable(mut self) -> Self {
-        self.is_callable = true;
-        self.is_non_empty = true;
-        self.is_truthy = true;
+        if !self.is_callable {
+            self.is_callable = true;
+            self.is_truthy_implied = !self.is_truthy;
+            self.is_non_empty_implied |= !self.is_non_empty;
+            self.is_non_empty = true;
+            self.is_truthy = true;
+        }
         self
     }
 
@@ -302,11 +323,18 @@ impl TString {
         self.is_non_empty
     }
 
-    /// Checks whether a non-empty accessory is retained independently of numericness.
+    /// Checks whether a non-empty accessory is retained independently of numericness or callability.
     #[inline]
     #[must_use]
     pub const fn has_non_empty_accessory(&self) -> bool {
         self.is_non_empty && !self.is_non_empty_implied
+    }
+
+    /// Checks whether a non-falsy accessory is retained independently of callability.
+    #[inline]
+    #[must_use]
+    pub const fn has_non_falsy_accessory(&self) -> bool {
+        self.is_truthy && !self.is_truthy_implied
     }
 
     /// Checks if the string is guaranteed to be empty.
@@ -390,7 +418,7 @@ impl TString {
         let mut intersection = Self::new(
             literal,
             self.is_numeric || other.is_numeric,
-            self.is_truthy || other.is_truthy,
+            self.has_non_falsy_accessory() || other.has_non_falsy_accessory(),
             self.has_non_empty_accessory() || other.has_non_empty_accessory(),
             self.is_callable || other.is_callable,
             casing,
@@ -422,6 +450,7 @@ impl TString {
             is_truthy: self.is_truthy,
             is_non_empty: true, // Numeric strings are always non-empty
             is_non_empty_implied: !self.has_non_empty_accessory(),
+            is_truthy_implied: self.is_truthy_implied,
             is_callable: self.is_callable,
             casing: self.casing,
         }
@@ -457,13 +486,24 @@ impl TType for TString {
             );
         }
 
-        if self.is_callable && literal_infix.is_empty() {
-            return word(match self.casing {
-                TStringCasing::Lowercase => "lowercase-callable-string",
-                TStringCasing::Uppercase => "uppercase-callable-string",
-                TStringCasing::Unspecified => "callable-string",
-                TStringCasing::Both => "lowercase-uppercase-callable-string",
-            });
+        // Pun: a literal-origin callable string keeps its own id, apart from `literal-string&non-falsy-string`.
+        if self.is_callable {
+            return concat_word!(
+                match self.casing {
+                    TStringCasing::Lowercase => b"lowercase-callable-string".as_slice(),
+                    TStringCasing::Uppercase => b"uppercase-callable-string".as_slice(),
+                    TStringCasing::Unspecified => b"callable-string".as_slice(),
+                    TStringCasing::Both => b"lowercase-uppercase-callable-string".as_slice(),
+                },
+                if self.is_literal_origin() { b"&literal-string".as_slice() } else { b"".as_slice() },
+                if self.has_non_falsy_accessory() {
+                    b"&non-falsy-string".as_slice()
+                } else if self.has_non_empty_accessory() {
+                    b"&non-empty-string".as_slice()
+                } else {
+                    b"".as_slice()
+                }
+            );
         }
 
         let stem: &[u8] = if self.is_truthy {

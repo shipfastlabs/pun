@@ -564,8 +564,13 @@ pub fn get_string_with_props(
             is_numeric, is_truthy, is_non_empty, is_callable, casing,
         ))));
     }
+    // Pun: the shared callable atoms carry only the guarantees callability implies; an explicit
+    // non-empty-string or non-falsy-string accessory beside callable-string needs its own atomic.
     if is_callable {
         return match casing {
+            _ if is_truthy || is_non_empty => TUnion::from_atomic(TAtomic::Scalar(TScalar::String(
+                TString::general_with_props(is_numeric, is_truthy, is_non_empty, is_callable, casing),
+            ))),
             TStringCasing::Lowercase => TUnion::from_single(Cow::Borrowed(LOWERCASE_CALLABLE_STRING_ATOMIC)),
             TStringCasing::Uppercase => TUnion::from_single(Cow::Borrowed(UPPERCASE_CALLABLE_STRING_ATOMIC)),
             TStringCasing::Unspecified => TUnion::from_single(Cow::Borrowed(CALLABLE_STRING_ATOMIC)),

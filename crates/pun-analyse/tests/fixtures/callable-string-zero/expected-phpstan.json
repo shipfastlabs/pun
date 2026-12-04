@@ -1,0 +1,82 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "zero.php",
+   "line": 17,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: '0'|callable-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 18,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: '0'|callable-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 19,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: '0'|(callable-string&lowercase-string)",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 20,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ''|callable-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 21,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 22,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: lowercase-string&non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 23,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: callable-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 24,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: '0'|(callable-string&non-empty-string)",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 30,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: '0'|callable-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 37,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: '0'|callable-string",
+   "tip": null
+  },
+  {
+   "file": "zero.php",
+   "line": 48,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: '0'|callable-string",
+   "tip": null
+  }
+ ]
+}
