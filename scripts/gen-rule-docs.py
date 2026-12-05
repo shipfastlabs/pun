@@ -503,7 +503,8 @@ def translation(tool: str) -> str:
 | `->withPaths()`, path skips | `[lint] exclude` and `[[lint.overrides]]`. Rector matches a skip against the absolute path, so `*/tests/*` becomes `["tests/*", "*/tests/*"]` |
 | Closures, null values, custom rules, excluded sets | Reported and skipped |
 | A rule name from any Rector 2.x version, including rules Rector has since deprecated | The same Pun rule |
-| `->withImportNames()`, `->withTreatClassesAsFinal()`, `->withPhpVersion()`, `->withFileExtensions()`, `->withIndent()`, `->withFluentCallNewLine()`, `->withTypeGuardedClasses()` | Reported under "Not migrated": pun.toml has no project-wide equivalent. Lint fixes write class names fully qualified |
+| `->withImportNames()` | `"imports/fully-qualified-strict-types" = { import-symbols = true }` in `[format.rules]`, `"imports/global-namespace" = { import-classes = true }` unless `importShortClasses: false`, and `lint/imports/no-unused` with `removeUnusedImports`. A rule the format config already imports with stays as it is |
+| `->withTreatClassesAsFinal()`, `->withPhpVersion()`, `->withFileExtensions()`, `->withIndent()`, `->withFluentCallNewLine()`, `->withTypeGuardedClasses()` | Reported under "Not migrated": pun.toml has no project-wide equivalent |
 
 Layout-only Rector rules map to format rules. The migration reports any that `[format]` does not run.
 """,

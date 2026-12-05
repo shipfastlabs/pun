@@ -1,5 +1,5 @@
 use super::*;
-use crate::migrate::{Configured, Parts, Rector, RectorConfig, compose, from_rector};
+use crate::migrate::{Configured, ImportNames, Parts, Rector, RectorConfig, compose, from_rector};
 use std::collections::{BTreeMap, BTreeSet};
 
 const FOREACH: &str = "Rector\\DeadCode\\Rector\\Foreach_\\RemoveUnusedForeachKeyRector";
@@ -750,4 +750,154 @@ fn rector_keeps_a_shared_rule_on_where_pint_skips_files() {
     );
     parts.lint_skip_rules.clear();
     assert!(!parts.render().contains("[[lint.overrides]]"));
+}
+
+fn with_settings(settings: &[&str]) -> RectorConfig {
+    RectorConfig {
+        settings: strings(settings),
+        ..RectorConfig::default()
+    }
+}
+
+/// The `[format.rules]` table of the pun.toml `parts` renders.
+fn format_rules(parts: &Parts) -> toml::Table {
+    let text = parts.render();
+    let doc: toml::Table = text.parse().unwrap_or_else(|e| panic!("{e}\n{text}"));
+    (doc.get("format").and_then(|f| f.get("rules")))
+        .and_then(toml::Value::as_table)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Issue #177: Rector 2.9.2's `withImportNames()` sets `auto_import_names`, `auto_import_doc_block_names` and
+/// `remove-unused-imports`, and leaves `import_short_classes` at its default `true` (`RectorConfigBuilder`).
+#[test]
+fn with_import_names_migrates_instead_of_being_listed() {
+    let root = dir(&[]);
+    let all = [
+        "auto_import_names",
+        "auto_import_doc_block_names",
+        "remove-unused-imports",
+    ];
+    let r = from_rector(&root, &with_settings(&all));
+    assert_eq!(
+        r.import_names,
+        Some(ImportNames {
+            global_classes: true
+        })
+    );
+    assert_eq!(
+        r.want,
+        vec![(
+            "lint/imports/no-unused".to_string(),
+            "withImportNames()".to_string()
+        )]
+    );
+    assert!(r.unsupported.is_empty(), "{:?}", r.unsupported);
+
+    let short = ["auto_import_names", "import_short_classes"];
+    let r = from_rector(&root, &with_settings(&short));
+    assert_eq!(
+        r.import_names,
+        Some(ImportNames {
+            global_classes: false
+        })
+    );
+    assert!(r.want.is_empty());
+}
+
+/// `withImportNames(importNames: false)` imports names in doc blocks only, which no Pun rule does on its own.
+#[test]
+fn doc_block_names_alone_stay_listed() {
+    let root = dir(&[]);
+    let r = from_rector(&root, &with_settings(&["auto_import_doc_block_names"]));
+    assert_eq!(r.import_names, None);
+    assert_eq!(r.unsupported.len(), 1);
+    assert_eq!(r.unsupported[0].0, "withImportNames()");
+}
+
+#[test]
+fn import_names_turn_on_the_import_format_rules() {
+    let root = dir(&[]);
+    let rector = Rector {
+        import_names: Some(ImportNames {
+            global_classes: true,
+        }),
+        ..Rector::default()
+    };
+    let mut parts = Parts {
+        format: "preset = \"empty\"\n".into(),
+        ..Parts::default()
+    };
+    compose(&root, &mut parts, &rector).unwrap();
+    let rules = format_rules(&parts);
+    assert_eq!(
+        rules.get("imports/fully-qualified-strict-types"),
+        Some(&toml::Value::Table(toml::toml! { import-symbols = true }))
+    );
+    assert_eq!(
+        rules.get("imports/global-namespace"),
+        Some(&toml::Value::Table(toml::toml! { import-classes = true }))
+    );
+}
+
+/// The `laravel` preset already runs `fully_qualified_strict_types` with `import_symbols` (Pint's preset), so only
+/// the global classes need a rule; without `importShortClasses` nothing is written.
+#[test]
+fn import_names_leave_a_preset_that_imports_alone() {
+    let root = dir(&[]);
+    let mut rector = Rector {
+        import_names: Some(ImportNames {
+            global_classes: false,
+        }),
+        ..Rector::default()
+    };
+    let laravel = || Parts {
+        format: "preset = \"laravel\"\n".into(),
+        ..Parts::default()
+    };
+    let mut parts = laravel();
+    compose(&root, &mut parts, &rector).unwrap();
+    assert!(format_rules(&parts).is_empty(), "{}", parts.render());
+
+    rector.import_names = Some(ImportNames {
+        global_classes: true,
+    });
+    let mut parts = laravel();
+    compose(&root, &mut parts, &rector).unwrap();
+    let rules = format_rules(&parts);
+    assert_eq!(
+        rules.keys().collect::<Vec<_>>(),
+        ["imports/global-namespace"]
+    );
+}
+
+/// A rule pint.json configured keeps its other options, and one it turned off is turned on: Rector imported the
+/// names after Pint ran.
+#[test]
+fn import_names_keep_the_options_pint_json_set() {
+    let root = dir(&[]);
+    let rector = Rector {
+        import_names: Some(ImportNames {
+            global_classes: true,
+        }),
+        ..Rector::default()
+    };
+    let mut parts = Parts {
+        format: "preset = \"empty\"\n".into(),
+        format_rules: "\"imports/fully-qualified-strict-types\" = { phpdoc-tags = [\"param\"] }\n\"imports/global-namespace\" = { import-classes = false, import-functions = true }\n".into(),
+        ..Parts::default()
+    };
+    compose(&root, &mut parts, &rector).unwrap();
+    let rules = format_rules(&parts);
+    assert_eq!(
+        rules.get("imports/fully-qualified-strict-types"),
+        Some(&toml::Value::Table(toml::toml! { import-symbols = true
+        phpdoc-tags = ["param"] }))
+    );
+    assert_eq!(
+        rules.get("imports/global-namespace"),
+        Some(&toml::Value::Table(toml::toml! { import-classes = true
+        import-functions = true }))
+    );
 }

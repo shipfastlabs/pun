@@ -113,7 +113,37 @@ pub struct Rector {
     pub paths: Vec<String>,
     pub unsupported: Vec<(String, String)>,
     pub options: BTreeMap<String, toml::Table>,
+    /// rector.php's `withImportNames()`, when it imports the names in code.
+    pub import_names: Option<ImportNames>,
 }
+
+/// What `withImportNames()` imports beside the namespaced names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportNames {
+    /// `importShortClasses`: classes of the global namespace (`DateTimeInterface`) too.
+    pub global_classes: bool,
+}
+
+/// A format rule's boolean option that makes it import names, with the value PHP-CS-Fixer takes when it is unset.
+struct ImportOption {
+    fixer: &'static str,
+    option: &'static str,
+    default: bool,
+}
+
+/// `fully_qualified_strict_types` imports the namespaced names Rector's `withImportNames()` imports.
+const IMPORT_SYMBOLS: ImportOption = ImportOption {
+    fixer: "fully_qualified_strict_types",
+    option: "import_symbols",
+    default: false,
+};
+
+/// `global_namespace_import` imports the global classes Rector's `importShortClasses` imports.
+const IMPORT_GLOBAL_CLASSES: ImportOption = ImportOption {
+    fixer: "global_namespace_import",
+    option: "import_classes",
+    default: true,
+};
 
 /// A Rector set file rector.php names, as its Pun set (`rector/dead-code`, `rector-laravel/laravel-code-quality`), when
 /// Pun has it.
@@ -178,16 +208,9 @@ pub(crate) fn as_rector_options(id: &str, classes: &BTreeSet<String>) -> toml::T
     out
 }
 
-/// What rector.php's settings become: none has a pun.toml equivalent, so each is listed as not migrated, by the
-/// `RectorConfig` method that sets it.
-const SETTINGS: [(&str, &str, &str); 10] = [
-    ("auto_import_names", "withImportNames()", IMPORT_NAMES),
-    (
-        "auto_import_doc_block_names",
-        "withImportNames()",
-        IMPORT_NAMES,
-    ),
-    ("remove-unused-imports", "withImportNames()", IMPORT_NAMES),
+/// What rector.php's settings without a pun.toml equivalent become: each is listed as not migrated, by the
+/// `RectorConfig` method that sets it. `withImportNames()` migrates (`import_names`), except for doc block names alone.
+const SETTINGS: [(&str, &str, &str); 7] = [
     (
         "treat_classes_as_final",
         "withTreatClassesAsFinal()",
@@ -213,7 +236,7 @@ const SETTINGS: [(&str, &str, &str); 10] = [
     ),
 ];
 
-const IMPORT_NAMES: &str = "no project-wide setting in Pun: lint fixes write class names fully qualified, and `lint/imports/no-unused` removes unused imports";
+const DOC_BLOCK_NAMES_ONLY: &str = "no Pun rule imports names in doc blocks only; `imports/fully-qualified-strict-types` with `import-symbols = true` imports them in code too";
 const NO_SETTING: &str = "no pun.toml setting for it";
 
 fn by_class() -> &'static BTreeMap<String, toml::Value> {
@@ -255,6 +278,30 @@ fn skip_globs(root: &Path, path: &str) -> Vec<String> {
     match glob.strip_prefix("*/") {
         Some(rest) if !rest.is_empty() => vec![rest.to_string(), glob],
         _ => vec![glob],
+    }
+}
+
+impl RectorConfig {
+    fn has_setting(&self, option: &str) -> bool {
+        self.settings.iter().any(|s| s == option)
+    }
+}
+
+/// `withImportNames()`'s settings: the names it imports in code become the import format rules (`compose`), and its
+/// `removeUnusedImports` the rule Rector's `RemoveUnusedImportsRector` maps to.
+fn read_import_names(r: &RectorConfig, out: &mut Rector) {
+    if r.has_setting("remove-unused-imports") {
+        let id = "lint/imports/no-unused".to_string();
+        if !out.want.iter().any(|(w, _)| *w == id) {
+            out.want.push((id, "withImportNames()".to_string()));
+        }
+    }
+    if r.has_setting("auto_import_names") {
+        out.import_names = Some(ImportNames {
+            global_classes: !r.has_setting("import_short_classes"),
+        });
+    } else if r.has_setting("auto_import_doc_block_names") {
+        (out.unsupported).push(("withImportNames()".into(), DOC_BLOCK_NAMES_ONLY.into()));
     }
 }
 
@@ -341,9 +388,10 @@ pub fn from_rector(root: &Path, r: &RectorConfig) -> Rector {
             (out.options.entry(id.clone()).or_default()).insert(key, parts);
         }
     }
+    read_import_names(r, &mut out);
     for (option, method, why) in SETTINGS {
         let item = (method.to_string(), why.to_string());
-        if r.settings.iter().any(|s| s == option) && !out.unsupported.contains(&item) {
+        if r.has_setting(option) && !out.unsupported.contains(&item) {
             out.unsupported.push(item);
         }
     }
@@ -412,6 +460,12 @@ pub fn compose(root: &Path, parts: &mut Parts, rector: &Rector) -> Result<Reconc
             out.off += 1;
         }
     }
+    if let Some(import) = rector.import_names {
+        require_import(parts, &cfg, &IMPORT_SYMBOLS)?;
+        if import.global_classes {
+            require_import(parts, &cfg, &IMPORT_GLOBAL_CLASSES)?;
+        }
+    }
     // Rector rules merged into one Pun rule can be skipped for the same paths: the rule is named once per override.
     let mut by_paths: Vec<(&Vec<String>, Vec<&str>)> = vec![];
     for (paths, id) in &rector.overrides {
@@ -433,6 +487,34 @@ pub fn compose(root: &Path, parts: &mut Parts, rector: &Rector) -> Result<Reconc
         .unwrap();
     }
     Ok(out)
+}
+
+/// Turns `import`'s option on in the format rule `cfg` resolves, unless it already is: the rule's other options stay,
+/// and a `[format.rules]` line pint.json gave it (its options, or `false`) is replaced.
+fn require_import(parts: &mut Parts, cfg: &Config, import: &ImportOption) -> Result<()> {
+    let running = cfg.rules.iter().find(|r| r.name == import.fixer);
+    let mut options = match running.map(|r| &r.options) {
+        Some(Value::Object(m)) => m.clone(),
+        _ => Map::new(),
+    };
+    let set = options.get(import.option).and_then(Value::as_bool);
+    if running.is_some() && set.unwrap_or(import.default) {
+        return Ok(());
+    }
+    options.insert(import.option.to_string(), Value::Bool(true));
+    let id = crate::rule_of(import.fixer).expect("an import fixer Pun maps");
+    let value = crate::options::to_pun(import.fixer, id, &Value::Object(options))?;
+    let value = super::toml_value(&value).expect("boolean and list options TOML holds");
+    let name = &id["format/".len()..];
+    let line = format!("\"{name}\" = ");
+    parts.format_rules = (parts.format_rules.lines())
+        .filter(|l| !l.starts_with(&line))
+        .fold(String::new(), |mut out, l| {
+            writeln!(out, "{l}").unwrap();
+            out
+        });
+    writeln!(parts.format_rules, "{line}{value}").unwrap();
+    Ok(())
 }
 
 pub(super) fn ported(id: &str) -> bool {
