@@ -70,6 +70,7 @@ pub(super) fn registry(
     registry.register_function_provider(ParseUrl);
     registry.register_function_provider(MinMax);
     registry.register_function_provider(Pow);
+    registry.register_function_provider(MbConvertEncoding);
     registry.register_function_provider(
         mago_analyzer::plugin::libraries::stdlib::constant::ConstantProvider,
     );
@@ -2014,6 +2015,76 @@ impl FunctionReturnTypeProvider for Pow {
         Some(benevolent(crate::larastan::config::type_from_text(
             b"float|int",
         )?))
+    }
+}
+
+/// MbConvertEncodingFunctionReturnTypeExtension: on PHP 8, `mb_convert_encoding()` of a string is a `string`. It
+/// returns `false` only when it has to detect the source encoding: a `from_encoding` that lists two or more
+/// candidates (an array, or a string with a comma), `auto`, or one that is not known. Other subjects keep the stub.
+struct MbConvertEncoding;
+
+impl Provider for MbConvertEncoding {
+    fn meta() -> &'static ProviderMeta {
+        &META
+    }
+}
+
+impl FunctionReturnTypeProvider for MbConvertEncoding {
+    fn targets() -> FunctionTarget {
+        FunctionTarget::Exact(b"mb_convert_encoding")
+    }
+
+    fn get_return_type(
+        &self,
+        context: &ProviderContext<'_, '_, '_>,
+        invocation: &InvocationInfo<'_, '_, '_>,
+    ) -> Option<TUnion> {
+        let subject = context.get_expression_type(invocation.get_argument(0, &[b"string"])?)?;
+        if !subject.is_any_string() {
+            return None;
+        }
+        let may_detect = match invocation.get_argument(2, &[b"from_encoding"]) {
+            None => false,
+            Some(from) => context
+                .get_expression_type(from)?
+                .types
+                .iter()
+                .any(detects_encoding),
+        };
+        crate::larastan::config::type_from_text(if may_detect {
+            b"string|false"
+        } else {
+            b"string"
+        })
+    }
+}
+
+/// Whether a `from_encoding` of this type makes `mb_convert_encoding()` detect the encoding, and so may fail:
+/// PHPStan's check of a constant array with more than one value, a string with a comma or `auto`, or a type it
+/// can't read.
+fn detects_encoding(atomic: &TAtomic) -> bool {
+    match atomic {
+        TAtomic::Null => false,
+        TAtomic::Scalar(TScalar::String(string)) => {
+            string.get_known_literal_value().is_none_or(|value| {
+                value.contains(&b',') || value.trim_ascii().eq_ignore_ascii_case(b"auto")
+            })
+        }
+        TAtomic::Array(TArray::Keyed(keyed)) => {
+            keyed.parameters.is_some()
+                || keyed
+                    .known_items
+                    .as_ref()
+                    .is_some_and(|items| items.len() > 1)
+        }
+        TAtomic::Array(TArray::List(list)) => {
+            !list.element_type.is_never()
+                || list
+                    .known_elements
+                    .as_ref()
+                    .is_some_and(|elements| elements.len() > 1)
+        }
+        _ => true,
     }
 }
 
