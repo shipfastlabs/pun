@@ -98,6 +98,7 @@ pub(crate) struct Checks {
     type_coverage: Option<super::TypeCoverage>,
     internal: Option<super::internal::Names>,
     pub(super) type_aliases: Vec<(String, String)>,
+    additional_constructors: Vec<String>,
     reported: Option<crate::project::Reported>,
     extension_identifiers: HashSet<String>,
     disallowed: Option<super::Disallowed>,
@@ -427,6 +428,7 @@ impl Checks {
                 )
             }),
             type_aliases: project.type_aliases.clone(),
+            additional_constructors: project.additional_constructors.clone(),
             reported: project.reported.clone(),
             extension_identifiers: project.extension_identifiers.clone(),
             disallowed: (!project.disallowed.is_empty()).then(|| project.disallowed.clone()),
@@ -735,6 +737,7 @@ fn checker<'a, 'arena>(
         conditions: Default::default(),
         strict: project.strict,
         exceptions: &project.exceptions,
+        additional_constructors: &project.additional_constructors,
         too_wide: project.too_wide,
         include_settings: &project.include_file,
         include_state,

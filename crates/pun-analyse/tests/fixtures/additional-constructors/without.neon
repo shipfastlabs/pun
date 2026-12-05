@@ -1,0 +1,4 @@
+parameters:
+    level: max
+    checkUninitializedProperties: true
+    paths: [Abstracts.php, Closures.php, Contract.php, Flow.php, Names.php, Node.php, NotListed.php, Override.php, Setup.php, Statics.php, Traits.php]

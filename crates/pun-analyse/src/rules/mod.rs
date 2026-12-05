@@ -297,6 +297,7 @@ pub(crate) struct Checker<'a, 'arena> {
     conditions: dead_code::ConditionFacts,
     strict: crate::StrictRules,
     exceptions: &'a crate::Exceptions,
+    additional_constructors: &'a [String],
     too_wide: crate::TooWide,
     include_settings: &'a include_file::Settings,
     include_state: include_file::State,

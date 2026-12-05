@@ -654,13 +654,16 @@ fn read_only(c: &mut Checker, f: &Fetch, p: &Prop, offset: bool) {
             );
         }
     }
-    let method = c
+    let declared = c
         .functions
         .last()
-        .map(|m| m.name.to_ascii_lowercase())
+        .map(|m| m.name.clone())
         .unwrap_or_default();
+    let method = declared.to_ascii_lowercase();
     let clone = p.native_readonly && c.php_version >= 80300 && method == "__clone";
-    if method == "__construct" || method == "__unserialize" || clone {
+    // ReadOnlyPropertyAssignRule compares the method's declared name with the entries as written.
+    let additional = c.additional_constructors_of(scope).contains(&declared);
+    if method == "__construct" || additional || method == "__unserialize" || clone {
         let on_this = f
             .holder
             .and_then(|h| c.phpstan_type(h))

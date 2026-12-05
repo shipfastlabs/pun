@@ -5400,6 +5400,7 @@ YieldOutsideFunction = { pun = "analyse/types/yield-outside-function", options =
 # 2.3.1, Larastan and strict-rules): `pun migrate` writes a changed value as an option of each rule, named
 # kebab-case. `level = true`: the level sets it, so Pun's analyse presets decide it.
 [phpstan-parameters]
+additionalConstructors = { option = "additional-constructors", rules = ["analyse/classes/uninitialized-phpdoc-readonly", "analyse/classes/uninitialized-property", "analyse/classes/uninitialized-readonly", "analyse/types/phpdoc-readonly-property-write", "analyse/types/readonly-property-write"] }
 checkAdvancedIsset = { level = true }
 checkArgumentsPassedByReference = { level = true }
 checkClassCaseSensitivity = { level = true }

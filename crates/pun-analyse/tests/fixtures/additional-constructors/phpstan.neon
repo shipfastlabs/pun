@@ -1,0 +1,21 @@
+parameters:
+    level: max
+    checkUninitializedProperties: true
+    paths: [Abstracts.php, Closures.php, Contract.php, Flow.php, Names.php, Node.php, NotListed.php, Override.php, Setup.php, Statics.php, Traits.php]
+    additionalConstructors:
+        - 'App\Node::attach'
+        - 'App\Setup::setUp'
+        - 'App\Base::boot'
+        - 'App\Bootable::start'
+        - 'App\ViaClassName::start'
+        - 'app\lowercase::prepare'
+        - '\App\LeadingSlash::prepare'
+        - 'App\OtherCaseMethod::prePare'
+        - 'App\Flow::init'
+        - 'App\Both::init'
+        - 'App\UsesTrait::wire'
+        - 'App\Model::hydrate'
+        - 'App\Built::make'
+        - 'App\Built::fill'
+        - 'App\Lazy::init'
+        - 'App\Branches::init'

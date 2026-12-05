@@ -445,6 +445,29 @@ impl<'a> Checker<'a, '_> {
         (lower != "__construct" || self.found_abstract(prototype)).then_some(prototype)
     }
 
+    /// ConstructorsHelper::getConstructors() without the class's own constructor: the methods of
+    /// `additionalConstructors` that class `k` declares itself (a trait's counts), and whose prototype is declared by
+    /// the class the entry names, `Bootable::start` covering every `start()` that implements it. Each is named as the
+    /// entry writes it.
+    pub(super) fn additional_constructors_of(&self, k: &'a ClassLikeMetadata) -> Vec<String> {
+        let mut constructors = Vec::new();
+        for entry in self.additional_constructors {
+            let (class_name, method_name) = entry.split_once("::").unwrap_or((entry, ""));
+            let lower = method_name.to_ascii_lowercase();
+            let Some(method) = self.native_method(Class::User(k), &lower) else {
+                continue;
+            };
+            if !matches!(implementing_of(method), Class::User(i) if i.name == k.name) {
+                continue;
+            }
+            let prototype = self.br_prototype(Class::User(k), &lower).unwrap_or(method);
+            if class_display(self, implementing_of(prototype)) == class_name {
+                constructors.push(method_name.to_string());
+            }
+        }
+        constructors
+    }
+
     fn found_abstract(&self, found: Found<'a>) -> bool {
         match found {
             Found::User { declaring, f, .. } => self.method_abstract(declaring, f),

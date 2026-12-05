@@ -1,0 +1,334 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "Abstracts.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Model has an uninitialized readonly property $id. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Abstracts.php",
+   "line": 13,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Model::$id is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Abstracts.php",
+   "line": 19,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\User has an uninitialized readonly property $name. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Abstracts.php",
+   "line": 23,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\User::$name is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Closures.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Lazy has an uninitialized readonly property $value. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Closures.php",
+   "line": 19,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Lazy::$value is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Closures.php",
+   "line": 26,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Branches has an uninitialized readonly property $maybe. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Closures.php",
+   "line": 31,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Branches::$maybe is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Contract.php",
+   "line": 12,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\ViaInterface has an uninitialized readonly property $one. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Contract.php",
+   "line": 16,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\ViaInterface::$one is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Contract.php",
+   "line": 27,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\ViaClassName has an uninitialized readonly property $two. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Contract.php",
+   "line": 31,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\ViaClassName::$two is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Flow has an uninitialized readonly property $first. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 9,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Flow has an uninitialized readonly property $second. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 11,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Flow has an uninitialized readonly property $third. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 16,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Flow::$first is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 17,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Flow::$first is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 18,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Flow::$second is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 24,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Flow::$third is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Flow.php",
+   "line": 39,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Both::$value is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Names.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\LowerCase has an uninitialized readonly property $a. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Names.php",
+   "line": 11,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\LowerCase::$a is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Names.php",
+   "line": 17,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\LeadingSlash has an uninitialized readonly property $b. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Names.php",
+   "line": 21,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\LeadingSlash::$b is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Names.php",
+   "line": 27,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\OtherCaseMethod has an uninitialized readonly property $c. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Names.php",
+   "line": 31,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\OtherCaseMethod::$c is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Node.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Node has an uninitialized readonly property $parent. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Node.php",
+   "line": 9,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Node has an uninitialized readonly property $next. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Node.php",
+   "line": 13,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Node::$parent is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Node.php",
+   "line": 14,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Node::$next is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Node.php",
+   "line": 20,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Leaf has an uninitialized readonly property $depth. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "NotListed.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\NotListed has an uninitialized readonly property $count. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "NotListed.php",
+   "line": 11,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\NotListed::$count is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Override.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Base has an uninitialized readonly property $base. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Override.php",
+   "line": 11,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Base::$base is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Override.php",
+   "line": 17,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Child has an uninitialized readonly property $own. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Override.php",
+   "line": 22,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Child::$own is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Setup.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Setup has an uninitialized readonly property $count. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Setup.php",
+   "line": 10,
+   "identifier": "property.uninitializedReadonlyByPhpDoc",
+   "message": "Class App\\Setup has an uninitialized @readonly property $label. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Setup.php",
+   "line": 12,
+   "identifier": "property.uninitialized",
+   "message": "Class App\\Setup has an uninitialized property $items. Give it default value or assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Setup.php",
+   "line": 16,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Setup::$count is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Setup.php",
+   "line": 17,
+   "identifier": "property.readOnlyByPhpDocAssignNotInConstructor",
+   "message": "@readonly property App\\Setup::$label is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Statics.php",
+   "line": 7,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\Built has an uninitialized readonly property $size. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Statics.php",
+   "line": 12,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Built::$size is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Statics.php",
+   "line": 19,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\Built::$size is assigned outside of the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Traits.php",
+   "line": 17,
+   "identifier": "property.uninitializedReadonly",
+   "message": "Class App\\UsesTrait has an uninitialized readonly property $wired. Assign it in the constructor.",
+   "tip": null
+  },
+  {
+   "file": "Traits.php (in context of class App\\UsesTrait)",
+   "line": 9,
+   "identifier": "property.readOnlyAssignNotInConstructor",
+   "message": "Readonly property App\\UsesTrait::$wired is assigned outside of the constructor.",
+   "tip": null
+  }
+ ]
+}
