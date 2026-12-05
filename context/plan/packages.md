@@ -137,7 +137,8 @@ teammates run, and it needs no resolver.
    repositories, and the root `filter.summary-url`.
 10. **The long tail of `pun composer`:** `show`, `outdated`, `why`, `why-not`, `audit`, `licenses`, `check-platform-reqs`,
     `config`, `init`, `create-project`, `global`, `status`, `reinstall`, `bump`, in that order, each with its machine
-    format matched. Not built.
+    format matched. Built: `create-project`, but `--add-repository`, `--require` and its `self.version` rewrite, on the
+    cases of `crates/pun-cli/tests/fixtures/create_project.json`. The rest is not built.
 11. **Docs.** A docs section for the package manager (commands, compatibility, plugins, what is not supported).
     *Today:* command pages under docs/content/docs/commands/ and a workspaces guide exist. No benchmark figures are
     published (PLAN.md §2, 2026-11-23).

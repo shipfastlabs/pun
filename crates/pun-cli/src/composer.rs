@@ -37,6 +37,8 @@ enum ComposerCmd {
     /// Write the autoloader again from vendor/composer/installed.json, as `composer dump-autoload` does.
     #[command(visible_alias = "dumpautoload")]
     DumpAutoload(DumpArgs),
+    /// Create a project from a package, as `composer create-project` does.
+    CreateProject(crate::create_project::CreateProjectArgs),
     /// Run a script from composer.json, as `composer run-script` does; a script also runs as `pun composer <script>`.
     #[command(visible_alias = "run")]
     RunScript(RunArgs),
@@ -173,6 +175,7 @@ pub(crate) fn run(a: ComposerArgs) -> Result<Exit> {
             run_script(&project, &r, &globals, true)
         }
         ComposerCmd::Exec(e) => crate::exec::run(&e, &globals),
+        ComposerCmd::CreateProject(c) => crate::create_project::run(&c, &globals),
         ComposerCmd::Other(args) => {
             let name = args.first().map_or("", String::as_str);
             let parsed = ScriptCommand::read(&args);
