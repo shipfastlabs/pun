@@ -1,0 +1,61 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "returns.php",
+   "line": 27,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: list<non-empty-list<int>>",
+   "tip": null
+  },
+  {
+   "file": "returns.php",
+   "line": 28,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-list<non-empty-list<int>>",
+   "tip": null
+  },
+  {
+   "file": "returns.php",
+   "line": 29,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-list<non-empty-array<int<0, max>, int>>",
+   "tip": null
+  },
+  {
+   "file": "returns.php",
+   "line": 30,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: list<non-empty-list<int>>",
+   "tip": null
+  },
+  {
+   "file": "returns.php",
+   "line": 31,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: list<non-empty-array<string, int>>",
+   "tip": null
+  },
+  {
+   "file": "returns.php",
+   "line": 32,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-list<non-empty-list<int>>",
+   "tip": null
+  },
+  {
+   "file": "returns.php",
+   "line": 33,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-list<non-empty-array<string, int>>",
+   "tip": null
+  },
+  {
+   "file": "returns.php",
+   "line": 34,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-list<non-empty-list<int>>",
+   "tip": null
+  }
+ ]
+}

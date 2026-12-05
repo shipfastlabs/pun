@@ -1,5 +1,6 @@
 mod anonymous;
 mod argument_based;
+mod array_chunk;
 mod array_column;
 mod array_fill;
 mod array_merge;
