@@ -3,7 +3,7 @@ title: pun composer
 description: Run other Composer commands.
 ---
 
-Run Composer commands that have no `pun` command of their own: `dump-autoload`, `run-script` and `exec`.
+Run Composer commands that have no `pun` command of their own: `dump-autoload`, `run-script`, `exec` and `create-project`.
 
 ## Usage
 
@@ -20,6 +20,8 @@ pun composer test
 pun composer run --list
 pun composer exec phpstan -- analyse --memory-limit=1G
 pun composer exec --list
+pun composer create-project laravel/laravel example-app
+pun composer create-project acme/skeleton app ^2.0 --no-dev
 ```
 
 ## Options
@@ -61,6 +63,21 @@ For `exec`:
 | `--ansi`, `--no-ansi` | Colour the list and the error line, or don't; `--ansi` wins when both are given. By default each of stdout and stderr is coloured on a terminal. |
 | `--no-plugins`, `--no-scripts`, `--no-cache` | Taken, as in Composer. They change nothing here. |
 
+For `create-project`:
+
+| Option | Description |
+| --- | --- |
+| `<package> [directory] [version]` | The package (`vendor/name`, or `vendor/name:<version>`), the directory to create (default: the package's name without its vendor), and the version (default: the newest at the stability asked for). |
+| `-s`, `--stability=<stability>` | The least stable version to take, unless a version is given: `stable` (the default), `RC`, `beta`, `alpha` or `dev`. |
+| `--repository=<repository>` | Look the package up here instead of packagist.org: a JSON object such as `{"type": "path", "url": "../skeleton"}`, or a Composer repository's URL. Repeatable. |
+| `--no-install` | Put the package's files in place, but don't install its dependencies. |
+| `--no-dev` | Leave out the dev dependencies. |
+| `--no-scripts` | Run none of the new project's scripts. |
+| `--no-plugins` | Skip Composer plugins. |
+| `--no-secure-http` | Allow a plain-HTTP download of the package itself. |
+| `--ignore-platform-req=<req>`, `--ignore-platform-reqs` | Leave one, or every, platform requirement out of the checks. |
+| `--prefer-dist`, `--prefer-source`, `--prefer-install`, `--keep-vcs`, `--remove-vcs`, `--no-progress`, `--no-audit`, `--audit-format`, `--no-blocking`, `--no-cooldown`, `--ask` | Taken, as in Composer. They change nothing here. |
+
 For every command, before or after its name:
 
 | Option | Description |
@@ -97,17 +114,26 @@ A script also runs as `pun composer <script>`, or by a name from `scripts-aliase
 - Without a binary, in a terminal, asks which binary to run; otherwise, and with `--list`, lists the files of the bin dir (without a `.bat` beside its binary) and composer.json's `bin`, marked `(local)`.
 - Exits with the binary's exit code, after Composer's line about it when it isn't 0.
 
+`create-project`:
+
+- Picks the package's version as Composer does: the newest that the version (or the stability) allows, from the first repository that has the package, passing over versions whose own `php` and `ext-*` requirements the PHP you run doesn't meet, with a warning for each.
+- Puts the package's files in the new directory: a path repository's directory copied, else its dist archive unpacked. The directory may exist, if it is empty.
+- Then, in the new project, as `pun install` with its `--no-dev`, `--no-scripts`, `--no-plugins` and `--ignore-platform-req(s)`: the `post-root-package-install` scripts, the install (from the project's `composer.lock`, else after resolving the dependencies), and the `post-create-project-cmd` scripts, which run with `--no-install` too. `COMPOSER_ROOT_VERSION` is the version installed, as in Composer.
+- Exits with a failed script's exit code, as in Composer.
+
 ## Limitations
 
 - Only `dump-autoload`, `run-script` and `exec` exist. Any other command exits 2.
 - `exec` doesn't take Composer's `--help`, `--version` or `--profile` after the binary: put them before `exec`, or after `--` for the binary.
 - `run-script` without a script name outside a terminal exits 2.
+- `create-project` doesn't take `--add-repository` or `--require` yet: it puts the package's files in place and exits 2, after which you add the repository or run `pun require` in the new directory. It also leaves a `self.version` constraint in the new `composer.json` as it is, where Composer writes the version installed.
+- `create-project` reads no repository from a `.json` file, and installs no package from its source (VCS) instead of its dist archive.
 
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Written, or the script or binary succeeded. |
+| 0 | Written, the script or binary succeeded, or the project was created. |
 | 1 | Written, but a package is missing from `vendor/`. |
 | 2 | Unknown command or script, or another error. |
-| other | `run-script` and `exec`: the failed script's or binary's exit code, as in Composer. |
+| other | `run-script`, `exec` and `create-project`: the failed script's or binary's exit code, as in Composer. |

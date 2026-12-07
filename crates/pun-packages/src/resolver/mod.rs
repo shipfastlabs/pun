@@ -10,6 +10,7 @@ pub mod policy;
 pub mod pool;
 pub mod repos;
 pub mod solver;
+pub mod version_selector;
 
 use crate::Env;
 use crate::constraint::{self, AND, Constraint, OR, split};
