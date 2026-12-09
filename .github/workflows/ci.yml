@@ -187,3 +187,27 @@ jobs:
           FUZZ_CONFIG=/tmp/laravel.json scripts/fuzz-parity.sh corpus/laravel-framework 3 src/Illuminate/Support src/Illuminate/Collections & pids+=($!)
           FUZZ_CONFIG=/tmp/laravel.json scripts/fuzz-parity.sh corpus/laravel-framework 4 src/Illuminate/Database/Query tests/Support & pids+=($!)
           status=0; for pid in "${pids[@]}"; do wait "$pid" || status=1; done; exit $status
+
+  # The setup-pun action (action.yml) installs a published release on each runner it supports.
+  setup-action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+        version: [latest, v0.4.8]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pun
+        uses: ./
+        with:
+          version: ${{ matrix.version }}
+      - env:
+          WANT: ${{ matrix.version }}
+          GOT: ${{ steps.pun.outputs.version }}
+        run: |
+          test "$(pun --version)" = "pun $GOT"
+          test "$WANT" = latest || test "v$GOT" = "$WANT"

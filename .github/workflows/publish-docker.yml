@@ -1,0 +1,143 @@
+# Publishes ghcr.io/shipfastlabs/pun from a release's attested Linux binaries.
+#
+# - A release runs it after the GitHub release is out (dist-workspace.toml `post-announce-jobs`).
+# - `workflow_dispatch` publishes an existing release again, such as one made before this workflow existed.
+# - A pull request that changes the images builds them from the latest release, without pushing.
+
+name: Publish Docker images
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, such as v0.4.8
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - docker/**
+      - .github/workflows/publish-docker.yml
+
+permissions: {}
+
+jobs:
+  image:
+    name: image (${{ matrix.php && format('php{0}', matrix.php) || 'pun' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["", "8.3", "8.4", "8.5"]
+    env:
+      IMAGE: ghcr.io/shipfastlabs/pun
+      PUSH: ${{ github.event_name != 'pull_request' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pick the release
+        id: release
+        env:
+          PLAN_TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag=${PLAN_TAG:-$INPUT_TAG}
+          if [ -z "$tag" ]; then
+            tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          case "$tag" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::not a release tag: $tag"; exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Download and verify the binaries
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dl" && cd "$RUNNER_TEMP/dl"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p 'punphp-*-unknown-linux-musl.tar.gz*'
+          for arch in amd64:x86_64 arm64:aarch64; do
+            docker_arch=${arch%%:*}
+            archive="punphp-${arch#*:}-unknown-linux-musl.tar.gz"
+            sha256sum -c "$archive.sha256"
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
+            mkdir -p "x/$docker_arch" "$GITHUB_WORKSPACE/docker/bin/$docker_arch"
+            tar -xzf "$archive" -C "x/$docker_arch"
+            cp "x/$docker_arch/punphp-${arch#*:}-unknown-linux-musl/pun" "$GITHUB_WORKSPACE/docker/bin/$docker_arch/pun"
+          done
+          test "$("$GITHUB_WORKSPACE/docker/bin/amd64/pun" --version)" = "pun ${TAG#v}"
+
+      - name: Image tags
+        id: tags
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          PHP: ${{ matrix.php }}
+        run: |
+          version=${TAG#v}
+          suffix=${PHP:+-php$PHP}
+          {
+            echo 'list<<EOF'
+            echo "$IMAGE:$version$suffix"
+            # A pre-release gets only its exact tag; a release also moves the minor and the latest tag.
+            case "$version" in
+              *-*) ;;
+              *)
+                minor=${version%.*}
+                echo "$IMAGE:$minor$suffix"
+                if [ -n "$PHP" ]; then echo "$IMAGE:php$PHP"; else echo "$IMAGE:latest"; fi
+                ;;
+            esac
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker
+          target: ${{ matrix.php && 'php' || 'pun' }}
+          build-args: ${{ matrix.php && format('PHP_VERSION={0}', matrix.php) || '' }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.tags.outputs.list }}
+          labels: |
+            org.opencontainers.image.title=pun
+            org.opencontainers.image.description=Format, lint and analyse PHP in one Rust binary
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.release.outputs.tag }}
+            org.opencontainers.image.licenses=MIT
+          provenance: mode=max
+          sbom: true
+
+      - if: env.PUSH == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
