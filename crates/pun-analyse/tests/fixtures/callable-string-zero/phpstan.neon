@@ -1,0 +1,6 @@
+parameters:
+    phpVersion: 80500
+    level: 9
+    paths: [zero.php]
+    parallel:
+        maximumNumberOfProcesses: 1
