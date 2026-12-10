@@ -19,7 +19,7 @@ The everyday commands are top-level, with Composer's names and flags:
 | `pun update [packages]` | `composer update` | Resolves again, writes composer.lock, installs |
 | `pun require <pkg[:constraint]>` | `composer require` | Adds to composer.json, then a partial update |
 | `pun remove <pkg>` | `composer remove` | Removes from composer.json, then a partial update |
-| `pun composer <command>` | `composer <command>` | Every other Composer command. Built: `dump-autoload`, `run-script`, `exec`. Not built: `show`, `outdated`, `why`, `why-not`, `audit`, `validate`, `licenses`, `check-platform-reqs`, `config`, ... |
+| `pun composer <command>` | `composer <command>` | Every other Composer command. Built: `dump-autoload`, `run-script`, `exec`, and `config` for the auth.json credentials. Not built: `show`, `outdated`, `why`, `why-not`, `audit`, `validate`, `licenses`, `check-platform-reqs`, the rest of `config`, ... |
 
 `pun composer install` and `pun install` are the same command. A `pun composer` command Pun has not built yet is a
 run error (exit 2) that names it; Pun does not shell out to the Composer CLI.

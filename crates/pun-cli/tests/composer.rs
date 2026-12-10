@@ -466,3 +466,95 @@ fn run_script_errors_like_composer() {
     assert_eq!(composer(&dir, &["run", "--list"]), ok("", ""));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// `config <kind>.<host>` writes auth.json as Composer 2.11.2 does (mode 0600 when it creates the file) and takes the
+/// credential out of composer.json's `config`; `--unset` removes it; `--global` creates the global config.json and
+/// auth.json; and the errors Composer gives for the wrong arguments.
+#[test]
+fn config_writes_auth_like_composer() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("composer", "config");
+    let home = dir.join("home");
+    let manifest = "{\n  \"name\": \"a/b\",\n  \"config\": {\n    \"sort-packages\": true,\n    \"github-oauth\": {\"github.com\": \"old\"}\n  }\n}\n";
+    std::fs::write(dir.join("composer.json"), manifest).unwrap();
+    let pun = |args: &[&str]| {
+        let out = run(Command::new(PUN)
+            .args(["composer", "config"])
+            .args(args)
+            .env("COMPOSER_HOME", &home)
+            .current_dir(&dir));
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+    let mode = |f: &Path| std::fs::metadata(f).unwrap().permissions().mode() & 0o777;
+    assert_eq!(pun(&["github-oauth.github.com", "new"]).0, Some(0));
+    assert_eq!(
+        read("auth.json"),
+        "{\n    \"github-oauth\": {\n        \"github.com\": \"new\"\n    }\n}\n"
+    );
+    assert_eq!(mode(&dir.join("auth.json")), 0o600);
+    assert_eq!(
+        read("composer.json"),
+        "{\n  \"name\": \"a/b\",\n  \"config\": {\n    \"sort-packages\": true,\n    \"github-oauth\": {\n    }\n  }\n}\n"
+    );
+    assert_eq!(pun(&["http-basic.repo.example.com", "u", "p"]).0, Some(0));
+    assert_eq!(pun(&["--unset", "github-oauth.github.com"]).0, Some(0));
+    assert_eq!(
+        read("auth.json"),
+        "{\n    \"github-oauth\": {\n    },\n    \"http-basic\": {\n        \"repo.example.com\": {\n            \"username\": \"u\",\n            \"password\": \"p\"\n        }\n    }\n}\n"
+    );
+    assert_eq!(pun(&["-g", "bearer.repo.example.com", "tok"]).0, Some(0));
+    assert_eq!(
+        std::fs::read_to_string(home.join("auth.json")).unwrap(),
+        "{\n    \"bitbucket-oauth\": {},\n    \"github-oauth\": {},\n    \"gitlab-oauth\": {},\n    \"gitlab-token\": {},\n    \"http-basic\": {},\n    \"bearer\": {\n        \"repo.example.com\": \"tok\"},\n    \"forgejo-token\": {}\n}\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(home.join("config.json")).unwrap(),
+        "{\n    \"config\": {}\n}\n"
+    );
+    assert_eq!(
+        (
+            mode(&home.join("auth.json")),
+            mode(&home.join("config.json"))
+        ),
+        (0o600, 0o600)
+    );
+    for (args, message) in [
+        (
+            &["http-basic.x.com", "u"][..],
+            "Expected two arguments (username, password), got 1",
+        ),
+        (
+            &["github-oauth.github.com", "a", "b"],
+            "Too many arguments, expected only one token",
+        ),
+        (
+            &["custom-headers.x.com", "bad"],
+            "Header \"bad\" is not in \"Header-Name: Header-Value\" format",
+        ),
+        (
+            &["--unset", "http-basic.x.com", "u"],
+            "You can not combine a setting value with --unset",
+        ),
+        (
+            &["-g", "-f", "composer.json", "bearer.x.com", "t"],
+            "--file and --global can not be combined",
+        ),
+        (
+            &["-f", "nope.json", "bearer.x.com", "t"],
+            "File \"nope.json\" cannot be found in the current directory",
+        ),
+        (
+            &["sort-packages", "false"],
+            "`pun composer config sort-packages` is not built yet",
+        ),
+    ] {
+        let (code, err) = pun(args);
+        assert_eq!(code, Some(2), "{args:?}: {err}");
+        assert!(err.contains(message), "{args:?}: {err}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

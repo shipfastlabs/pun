@@ -201,6 +201,8 @@ enum ComposerCmd {
     RunScript(RunArgs),
     /// Run a binary of the bin dir or of composer.json's `bin`, as `composer exec` does.
     Exec(crate::exec::ExecArgs),
+    /// Write or unset a credential in auth.json, as `composer config <kind>.<host>` does.
+    Config(crate::composer_config::ConfigArgs),
     #[command(external_subcommand)]
     Other(Vec<String>),
 }
@@ -357,6 +359,7 @@ pub(crate) fn run(a: ComposerArgs) -> Result<Exit> {
             run_script(&project, &r, true)
         }
         ComposerCmd::Exec(e) => crate::exec::run(&e, &globals),
+        ComposerCmd::Config(c) => crate::composer_config::run(&c, &globals),
         ComposerCmd::Other(args) => {
             let name = args.first().map_or("", String::as_str);
             let parsed = ScriptCommand::read(&args);

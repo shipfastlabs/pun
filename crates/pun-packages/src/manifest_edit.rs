@@ -169,6 +169,64 @@ fn is_match(re: &str, s: &str) -> bool {
     Regex::new(re).is_ok_and(|r| r.is_match(s.as_bytes()).unwrap_or(false))
 }
 
+/// The pattern `addSubNode` and `removeSubNode` find the `main` node with: `start`, its object as `content`, `end`.
+fn node_pattern(main: &str) -> Regex {
+    pattern(
+        &format!(
+            r"^(?P<start> \s* \{{ \s* (?: (?&string) \s* : (?&json) \s* , \s* )*?{}\s*:\s*)(?P<content>(?&object))(?P<end>.*)",
+            quote(&encode(main))
+        ),
+        true,
+        false,
+    )
+}
+
+/// `matchChild`: the pair named `name` in a node's object, with the pairs before it as `prefix`.
+fn child_pattern(name: &str) -> Regex {
+    let key = quote_name(&encode(name));
+    pattern(
+        &format!(
+            r"^(?P<start>(?P<prefix>\{{ \s* (?: (?!{key}\s*:) (?&string) \s* : (?&json) \s* , \s* )*+) {key}\s*:\s*)(?P<content>(?&json))(?P<end>,?)"
+        ),
+        false,
+        false,
+    )
+}
+
+/// `name` split at its first `.` under the nodes where Composer reads it as a path.
+fn sub_name<'n>(main: &str, name: &'n str) -> (&'n str, Option<&'n str>) {
+    match name.split_once('.') {
+        Some((name, sub)) if ["config", "extra", "scripts"].contains(&main) => (name, Some(sub)),
+        _ => (name, None),
+    }
+}
+
+/// `array_key_exists` on a decoded node: an object's key, or a list's index.
+fn has_key(node: &Value, key: &str) -> bool {
+    match node {
+        Value::Object(o) => o.contains_key(key),
+        Value::Array(a) => key.parse::<usize>().is_ok_and(|i| i < a.len()),
+        _ => false,
+    }
+}
+
+/// `removeKey`: a list is reindexed so it stays a list.
+fn remove_key(node: &mut Value, key: &str) {
+    match node {
+        Value::Object(o) => {
+            o.shift_remove(key);
+        }
+        Value::Array(a) => {
+            if let Ok(i) = key.parse::<usize>()
+                && i < a.len()
+            {
+                a.remove(i);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Composer's `JsonManipulator`: edits composer.json's text in place, keeping its layout.
 struct Manipulator {
     contents: String,
@@ -216,19 +274,38 @@ impl Manipulator {
 
     /// `format`: an array or object laid out at `depth`, the way Composer writes a node it adds.
     fn format(&self, v: &Value, depth: usize) -> String {
+        self.format_as(v, depth, false)
+    }
+
+    /// `format` of a value decoded as `json_decode` without `assoc` gives it (`objects`), where every object stays an
+    /// object, the empty one too; else as an array decoded with `assoc`, where an object with keys 0..n is a list.
+    fn format_as(&self, v: &Value, depth: usize, objects: bool) -> String {
         match v {
             Value::Array(items) => {
-                let items: Vec<String> = items.iter().map(|i| self.format(i, depth + 1)).collect();
+                let items: Vec<String> = (items.iter())
+                    .map(|i| self.format_as(i, depth + 1, objects))
+                    .collect();
                 format!("[{}]", items.join(", "))
             }
-            Value::Object(m) if is_list(m) => {
-                let items: Vec<String> = m.values().map(|i| self.format(i, depth + 1)).collect();
+            Value::Object(m) if objects && m.is_empty() => {
+                format!("{{{}{}}}", self.newline, self.indent.repeat(depth + 1))
+            }
+            Value::Object(m) if !objects && is_list(m) => {
+                let items: Vec<String> = (m.values())
+                    .map(|i| self.format_as(i, depth + 1, objects))
+                    .collect();
                 format!("[{}]", items.join(", "))
             }
             Value::Object(m) => {
                 let pad = self.indent.repeat(depth + 2);
                 let elems: Vec<String> = (m.iter())
-                    .map(|(k, v)| format!("{pad}{}: {}", encode(k), self.format(v, depth + 1)))
+                    .map(|(k, v)| {
+                        format!(
+                            "{pad}{}: {}",
+                            encode(k),
+                            self.format_as(v, depth + 1, objects)
+                        )
+                    })
                     .collect();
                 let sep = format!(",{}", self.newline);
                 format!(
@@ -336,7 +413,77 @@ impl Manipulator {
         true
     }
 
-    /// `removeSubNode` for a link section.
+    /// `addSubNode`, appending; `objects` formats `value` as `json_decode` without `assoc` gives it.
+    fn add_sub_node(&mut self, main: &str, name: &str, value: &Value, objects: bool) -> bool {
+        let decoded = self.decoded();
+        let (name, sub) = sub_name(main, name);
+        let wrap = |value: &Value| match sub {
+            Some(sub) => Value::Object(Map::from_iter([(sub.to_string(), value.clone())])),
+            None => value.clone(),
+        };
+        if decoded.get(main).is_none_or(Value::is_null) {
+            let content = Map::from_iter([(name.to_string(), wrap(value))]);
+            return self.add_main_key(main, &Value::Object(content));
+        }
+        let Ok(Some(m)) = node_pattern(main).captures(self.contents.as_bytes()) else {
+            return false;
+        };
+        let (start, children, end) = (group(&m, "start"), group(&m, "content"), group(&m, "end"));
+        if serde_json::from_str::<Value>(children).is_err() {
+            return false;
+        }
+        let exists =
+            (decoded.get(main).and_then(Value::as_object)).is_some_and(|o| o.contains_key(name));
+        let children = if exists {
+            let Ok(Some(c)) = child_pattern(name).captures(children.as_bytes()) else {
+                return false;
+            };
+            let (whole, content) = (c.get(0).expect("the match").end(), group(&c, "content"));
+            let (value, objects) = match sub {
+                Some(sub) => {
+                    let mut current = match serde_json::from_str(content) {
+                        Ok(Value::Object(o)) => o,
+                        _ => Map::new(),
+                    };
+                    current.insert(sub.to_string(), value.clone());
+                    (Value::Object(current), true)
+                }
+                None => (value.clone(), objects),
+            };
+            format!(
+                "{}{}{}{}",
+                group(&c, "start"),
+                self.format_as(&value, 1, objects),
+                group(&c, "end"),
+                &children[whole..]
+            )
+        } else {
+            let re = Regex::new(
+                r"(?s)^\{(?P<leadingspace>\s*?)(?P<content>\S+.*?)?(?P<trailingspace>\s*)\}$",
+            )
+            .expect("valid pattern");
+            let Ok(Some(c)) = re.captures(children.as_bytes()) else {
+                return false;
+            };
+            let space = group(&c, "trailingspace");
+            let entry = format!(
+                "{}{}{}: {}{space}}}",
+                self.newline,
+                self.indent.repeat(2),
+                encode(name),
+                self.format_as(&wrap(value), 1, objects)
+            );
+            if c.name("content").is_some() {
+                format!("{},{entry}", &children[..children.len() - space.len() - 1])
+            } else {
+                format!("{{{entry}")
+            }
+        };
+        self.contents = format!("{start}{children}{end}");
+        true
+    }
+
+    /// `removeSubNode`; under `config`, `extra` and `scripts`, `a.b` names `b` inside `a`.
     fn remove_sub_node(&mut self, main: &str, name: &str) -> bool {
         let decoded = self.decoded();
         let node = decoded.get(main);
@@ -352,33 +499,20 @@ impl Manipulator {
         if empty {
             return true;
         }
-        let re = pattern(
-            &format!(
-                r"^(?P<start> \s* \{{ \s* (?: (?&string) \s* : (?&json) \s* , \s* )*?{}\s*:\s*)(?P<content>(?&object))(?P<end>.*)",
-                quote(&encode(main))
-            ),
-            true,
-            false,
-        );
-        let Ok(Some(m)) = re.captures(self.contents.as_bytes()) else {
+        let Ok(Some(m)) = node_pattern(main).captures(self.contents.as_bytes()) else {
             return false;
         };
         let (start, children, end) = (group(&m, "start"), group(&m, "content"), group(&m, "end"));
-        if !node
-            .and_then(Value::as_object)
-            .is_some_and(|o| o.contains_key(name))
+        let (name, sub) = sub_name(main, name);
+        let Some(child) = node.and_then(Value::as_object).and_then(|o| o.get(name)) else {
+            return true;
+        };
+        if let Some(sub) = sub
+            && !has_key(child, sub)
         {
             return true;
         }
-        let key = quote_name(&encode(name));
-        let child = pattern(
-            &format!(
-                r"^(?P<start>(?P<prefix>\{{ \s* (?: (?!{key}\s*:) (?&string) \s* : (?&json) \s* , \s* )*+) {key}\s*:\s*)(?P<content>(?&json))(?P<end>,?)"
-            ),
-            false,
-            false,
-        );
-        let Ok(Some(c)) = child.captures(children.as_bytes()) else {
+        let Ok(Some(c)) = child_pattern(name).captures(children.as_bytes()) else {
             return false;
         };
         let (prefix, tail) = (group(&c, "prefix"), group(&c, "end"));
@@ -406,11 +540,31 @@ impl Manipulator {
             .ok()
             .flatten()
             .is_some_and(|c| c.name("content").is_none());
-        self.contents = if nothing_left {
-            format!("{start}{{{}{}}}{end}", self.newline, self.indent)
-        } else {
-            format!("{start}{clean}{end}")
+        // Without `assoc`, as Composer decodes the node to take the sub key out.
+        let without_sub = |sub: &str| {
+            let mut node = match serde_json::from_str(children) {
+                Ok(Value::Object(o)) => o,
+                _ => Map::new(),
+            };
+            if let Some(child) = node.get_mut(name) {
+                remove_key(child, sub);
+            }
+            node
         };
+        if nothing_left {
+            let rest = sub.map(|sub| without_sub(sub).shift_remove(name).unwrap_or_default());
+            let name = name.to_string();
+            self.contents = format!("{start}{{{}{}}}{end}", self.newline, self.indent);
+            if let Some(rest) = rest {
+                self.add_sub_node(main, &name, &rest, true);
+            }
+            return true;
+        }
+        let clean = match sub {
+            Some(sub) => self.format_as(&Value::Object(without_sub(sub)), 0, true),
+            None => clean,
+        };
+        self.contents = format!("{start}{clean}{end}");
         true
     }
 
@@ -532,6 +686,50 @@ pub fn json_remove(text: &str, section: &str, name: &str) -> Result<String> {
         if o.is_empty() {
             m.shift_remove(section);
         }
+    }
+    Ok(write_json(m, &edit.indent))
+}
+
+/// auth.json's text with `kind.host` set to `value`, as `composer config <kind>.<host>` writes it.
+pub fn auth_set(text: &str, kind: &str, host: &str, value: &Value) -> Result<String> {
+    let mut m = parse_json(text)?;
+    let mut edit = Manipulator::new(text);
+    if edit.add_sub_node(kind, host, value, false) {
+        return Ok(edit.text());
+    }
+    let node = m.entry(kind).or_insert_with(|| Value::Object(Map::new()));
+    if !node.is_object() {
+        *node = Value::Object(Map::new());
+    }
+    if let Value::Object(o) = node {
+        o.insert(host.to_string(), value.clone());
+    }
+    Ok(write_json(m, &edit.indent))
+}
+
+/// auth.json's text without `kind.host`, as `composer config --unset <kind>.<host>` writes it.
+pub fn auth_remove(text: &str, kind: &str, host: &str) -> Result<String> {
+    let mut m = parse_json(text)?;
+    let mut edit = Manipulator::new(text);
+    if edit.remove_sub_node(kind, host) {
+        return Ok(edit.text());
+    }
+    if let Some(Value::Object(o)) = m.get_mut(kind) {
+        o.shift_remove(host);
+    }
+    Ok(write_json(m, &edit.indent))
+}
+
+/// composer.json's (or config.json's) text without `config.<kind>.<host>`, which `composer config` takes out
+/// whenever it writes or unsets that credential in auth.json.
+pub fn config_remove(text: &str, kind: &str, host: &str) -> Result<String> {
+    let mut m = parse_json(text)?;
+    let mut edit = Manipulator::new(text);
+    if edit.remove_sub_node("config", &format!("{kind}.{host}")) {
+        return Ok(edit.text());
+    }
+    if let Some(Value::Object(o)) = (m.get_mut("config")).and_then(|c| c.get_mut(kind)) {
+        o.shift_remove(host);
     }
     Ok(write_json(m, &edit.indent))
 }
@@ -1134,6 +1332,109 @@ mod tests {
             let mut m = Manipulator::new(&text);
             assert_eq!(m.remove_sub_node("require-dev", "a/b"), ok, "{value}");
             assert_eq!(m.text(), format!("{text}\n"));
+        }
+    }
+
+    /// The auth.json and composer.json Composer 2.11.2's `config <kind>.<host> ...` and `config --unset` write,
+    /// including the `}}` it leaves when the kind's node starts out empty.
+    #[test]
+    fn edits_auth_as_composer() {
+        let basic = |u: &str, p: &str| json!({"username": u, "password": p});
+        let seed = "{\n    \"http-basic\": {\n        \"a.com\": {\n            \"username\": \"u\",\n            \"password\": \"p\"\n        }\n    },\n    \"github-oauth\": {\n        \"github.com\": \"x\"\n    }\n}\n";
+        let set_cases = [
+            (
+                "{\n}\n",
+                "http-basic",
+                "repo.example.com",
+                basic("u", "p"),
+                "{\n    \"http-basic\": {\n        \"repo.example.com\": {\n            \"username\": \"u\",\n            \"password\": \"p\"\n        }\n    }\n}\n",
+            ),
+            (
+                "{\n    \"http-basic\": {}\n}",
+                "http-basic",
+                "a.com",
+                basic("u", "p"),
+                "{\n    \"http-basic\": {\n        \"a.com\": {\n            \"username\": \"u\",\n            \"password\": \"p\"\n        }}\n}\n",
+            ),
+            (
+                seed,
+                "http-basic",
+                "b.com",
+                basic("u2", "p2"),
+                "{\n    \"http-basic\": {\n        \"a.com\": {\n            \"username\": \"u\",\n            \"password\": \"p\"\n        },\n        \"b.com\": {\n            \"username\": \"u2\",\n            \"password\": \"p2\"\n        }\n    },\n    \"github-oauth\": {\n        \"github.com\": \"x\"\n    }\n}\n",
+            ),
+            (
+                seed,
+                "http-basic",
+                "a.com",
+                basic("u3", "p3"),
+                "{\n    \"http-basic\": {\n        \"a.com\": {\n            \"username\": \"u3\",\n            \"password\": \"p3\"\n        }\n    },\n    \"github-oauth\": {\n        \"github.com\": \"x\"\n    }\n}\n",
+            ),
+            (
+                "{\n}\n",
+                "custom-headers",
+                "repo.example.com",
+                json!(["X-A: 1", "X-B: 2"]),
+                "{\n    \"custom-headers\": {\n        \"repo.example.com\": [\"X-A: 1\", \"X-B: 2\"]\n    }\n}\n",
+            ),
+        ];
+        for (text, kind, host, value, want) in set_cases {
+            assert_eq!(
+                auth_set(text, kind, host, &value).unwrap(),
+                want,
+                "{kind}.{host} in {text}"
+            );
+        }
+        assert_eq!(
+            auth_remove(seed, "http-basic", "a.com").unwrap(),
+            "{\n    \"http-basic\": {\n    },\n    \"github-oauth\": {\n        \"github.com\": \"x\"\n    }\n}\n"
+        );
+        assert_eq!(
+            auth_remove("{\n}\n", "http-basic", "x.com").unwrap(),
+            "{\n}\n"
+        );
+        let config =
+            |rest: &str| format!("{{\n  \"name\": \"a/b\",\n  \"config\": {{\n{rest}  }}\n}}\n");
+        let remove_cases = [
+            (
+                config(
+                    "    \"sort-packages\": true,\n    \"http-basic\": {\n      \"a.com\": {\"username\": \"u\", \"password\": \"p\"},\n      \"b.com\": {\"username\": \"u\", \"password\": \"p\"}\n    }\n",
+                ),
+                "http-basic",
+                "a.com",
+                config(
+                    "    \"sort-packages\": true,\n    \"http-basic\": {\n      \"b.com\": {\n        \"username\": \"u\",\n        \"password\": \"p\"\n      }\n    }\n",
+                ),
+            ),
+            (
+                config(
+                    "    \"http-basic\": {\n      \"a.com\": {\"username\": \"u\", \"password\": \"p\"}\n    }\n",
+                ),
+                "http-basic",
+                "a.com",
+                config("    \"http-basic\": {\n    }\n"),
+            ),
+            (
+                config(
+                    "    \"sort-packages\": true,\n    \"github-oauth\": {\"github.com\": \"t\"}\n",
+                ),
+                "github-oauth",
+                "github.com",
+                config("    \"sort-packages\": true,\n    \"github-oauth\": {\n    }\n"),
+            ),
+            (
+                config("    \"sort-packages\": true\n"),
+                "github-oauth",
+                "github.com",
+                config("    \"sort-packages\": true\n"),
+            ),
+        ];
+        for (text, kind, host, want) in remove_cases {
+            assert_eq!(
+                config_remove(&text, kind, host).unwrap(),
+                want,
+                "{kind}.{host} in {text}"
+            );
         }
     }
 
