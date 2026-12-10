@@ -151,6 +151,40 @@ where
                 _ => {}
             }
 
+            // Pun: InArrayFunctionTypeSpecifyingExtension specifies `$needle === $item` for each item of a literal
+            // haystack, so a string function needle whose items are all non-empty literals narrows its argument
+            if is_function_call_with_arguments_to_one_of(expression, assertion_context, &[b"in_array"], 3)
+                && let Call::Function(function_call) = call
+                && let (Some(needle), Some(haystack), Some(strict)) = (
+                    function_call.argument_list.arguments.first().map(mago_syntax::cst::Argument::value),
+                    function_call.argument_list.arguments.get(1).map(mago_syntax::cst::Argument::value),
+                    function_call.argument_list.arguments.get(2).map(mago_syntax::cst::Argument::value),
+                )
+                && artifacts.get_expression_type(strict).is_some_and(TUnion::is_true)
+                && let Expression::Array(array) = unwrap_expression(haystack)
+            {
+                let values: Option<Vec<Vec<u8>>> = array
+                    .elements
+                    .iter()
+                    .map(|element| match element {
+                        ArrayElement::Value(value) => artifacts
+                            .get_expression_type(value.value)?
+                            .get_single_literal_string_value()
+                            .map(<[u8]>::to_vec),
+                        _ => None,
+                    })
+                    .collect();
+                if let Some(values) = values
+                    && !values.is_empty()
+                    && let Some(narrowed) =
+                        string_function_argument_assertions(needle, &values, artifacts, assertion_context)
+                {
+                    for (id, set) in narrowed {
+                        if_types.entry(id).or_insert(set);
+                    }
+                }
+            }
+
             // TypeSpecifier::create(): an assignment argument specifies its variable and its assigned expression,
             // along a chain of assignments
             if let Call::Function(function_call) = call {
@@ -270,13 +304,33 @@ where
         },
         Expression::Binary(binary) => match binary.operator {
             BinaryOperator::Equal(_) | BinaryOperator::Identical(_) => {
-                return scrape_equality_assertions(
+                let mut assertions = scrape_equality_assertions(
                     binary.lhs,
                     binary.operator.is_identity(),
                     binary.rhs,
                     artifacts,
                     assertion_context,
                 );
+                // Pun: IdenticalNarrowingHelper, a string function's literal result narrows its argument
+                if binary.operator.is_identity() {
+                    let narrowed = [(binary.lhs, binary.rhs), (binary.rhs, binary.lhs)].into_iter().find_map(
+                        |(call, literal)| {
+                            let value = artifacts.get_expression_type(literal)?.get_single_literal_string_value()?.to_vec();
+                            string_function_argument_assertions(call, &[value], artifacts, assertion_context)
+                        },
+                    );
+                    if let Some(narrowed) = narrowed {
+                        match assertions.first_mut() {
+                            Some(first) => {
+                                for (id, set) in narrowed {
+                                    first.entry(id).or_insert(set);
+                                }
+                            }
+                            None => assertions.push(narrowed),
+                        }
+                    }
+                }
+                return assertions;
             }
             BinaryOperator::NotEqual(_) | BinaryOperator::NotIdentical(_) | BinaryOperator::AngledNotEqual(_) => {
                 return scrape_inequality_assertions(
@@ -3178,4 +3232,107 @@ pub fn has_empty_array_variable(left: &Expression, right: &Expression) -> Option
     }
 
     None
+}
+
+/// Pun: IdenticalNarrowingHelper's string functions. `strtolower($x) === 'http'` (or the needle of a strict
+/// `in_array()` over literals) means a string argument was non-empty, and non-falsy when every literal is: the
+/// argument is narrowed to that. An argument `$a['k'] ?? ''` narrows its left side instead when the right side is
+/// ruled out, and the offset's key is set on a shape, as TypeSpecifier::create() does for a coalesce.
+fn string_function_argument_assertions<A>(
+    call: &Expression,
+    values: &[Vec<u8>],
+    artifacts: &AnalysisArtifacts,
+    assertion_context: AssertionContext<'_, '_, A>,
+) -> Option<WordMap<AssertionSet>>
+where
+    A: Arena,
+{
+    const FUNCTIONS: &[&[u8]] = &[
+        b"substr",
+        b"strstr",
+        b"stristr",
+        b"strchr",
+        b"strrchr",
+        b"strtolower",
+        b"strtoupper",
+        b"ucfirst",
+        b"lcfirst",
+        b"mb_substr",
+        b"mb_strstr",
+        b"mb_stristr",
+        b"mb_strchr",
+        b"mb_strrchr",
+        b"mb_strtolower",
+        b"mb_strtoupper",
+        b"mb_ucfirst",
+        b"mb_lcfirst",
+        b"ucwords",
+        b"mb_convert_case",
+        b"mb_convert_kana",
+    ];
+    let call = unwrap_expression(call);
+    let Expression::Call(Call::Function(FunctionCall { function: Expression::Identifier(identifier), argument_list })) =
+        call
+    else {
+        return None;
+    };
+    let resolved = assertion_context.resolved_names.get(identifier);
+    let known = FUNCTIONS.iter().any(|name| resolved.eq_ignore_ascii_case(name))
+        || (!assertion_context.codebase.function_exists(resolved)
+            && FUNCTIONS.iter().any(|name| identifier.value().eq_ignore_ascii_case(name)));
+    if !known || values.iter().any(Vec::is_empty) {
+        return None;
+    }
+    let argument = argument_list.arguments.first().map(mago_syntax::cst::Argument::value)?;
+    if !artifacts.get_expression_type(argument)?.is_string() {
+        return None;
+    }
+    let truthy = values.iter().all(|value| value.as_slice() != b"0");
+    let asserted = TString::general_with_props(false, truthy, true, false, TStringCasing::Unspecified);
+    let asserted_union = TUnion::from_atomic(TAtomic::Scalar(TScalar::String(asserted)));
+    let assertion = || vec![vec![Assertion::IsType(TAtomic::Scalar(TScalar::String(asserted)))]];
+    let mut if_types = WordMap::default();
+    if let Some(id) = assertion_context.get_expression_id(argument) {
+        if_types.insert(id, assertion());
+        return Some(if_types);
+    }
+    let Expression::Binary(Binary { lhs, operator: BinaryOperator::NullCoalesce(_), rhs }) = unwrap_expression(argument)
+    else {
+        return None;
+    };
+    let right = artifacts.get_expression_type(rhs)?;
+    if union_comparator::can_expression_types_be_identical(assertion_context.codebase, right, &asserted_union, false, false)
+    {
+        return None;
+    }
+    let left = assertion_context.get_expression_id(lhs)?;
+    if_types.insert(left, assertion());
+    let mut fetch = *lhs;
+    while let Expression::ArrayAccess(access) = unwrap_expression(fetch) {
+        let (Some(index), Some(array_id), Some(array_type)) = (
+            artifacts.get_expression_type(access.index),
+            assertion_context.get_expression_id(access.array),
+            artifacts.get_expression_type(access.array),
+        ) else {
+            break;
+        };
+        let Some(key) = index
+            .get_single_literal_int_value()
+            .map(ArrayKey::Integer)
+            .or_else(|| index.get_single_literal_string_value().map(|key| ArrayKey::String(word(key))))
+        else {
+            break;
+        };
+        let is_shape = !array_type.types.is_empty()
+            && array_type.types.iter().all(|atomic| match atomic {
+                TAtomic::Array(TArray::Keyed(keyed)) => keyed.known_items.is_some(),
+                TAtomic::Array(TArray::List(list)) => list.known_elements.is_some(),
+                _ => false,
+            });
+        if is_shape {
+            if_types.entry(array_id).or_insert_with(|| vec![vec![Assertion::HasNonnullEntryForKey(key)]]);
+        }
+        fetch = access.array;
+    }
+    Some(if_types)
 }

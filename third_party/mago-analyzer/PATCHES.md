@@ -5064,3 +5064,13 @@ which is not generic where Mago's prelude is, so `array_rand([])`, `max([])` and
 reachable.
 `crates/pun-analyse/tests/empty_generic_arguments.rs` covers it, with `value-of<T>` controls that still report and a
 user function and `array_rand([])` for reachability, against PHPStan 2.3.5.
+
+## A string function's literal result narrows its argument
+
+`assertion.rs` `string_function_argument_assertions()`: as IdenticalNarrowingHelper does for `substr()`, `strtolower()`,
+`ucfirst()`, their `mb_` forms and the other functions it lists, `f($x) === 'literal'` with a non-empty literal and a
+string argument narrows `$x` to `non-empty-string`, or `non-falsy-string` when the literal is. A strict `in_array()`
+over a literal array specifies `$needle === $item` per item (InArrayFunctionTypeSpecifyingExtension), so
+`in_array(strtolower($x), ['http', 'https'], true)` narrows `$x` the same way. An argument `$a['k'] ?? ''` narrows its
+left side and sets the key on a shape, when the right side is ruled out (TypeSpecifier::create() for a coalesce).
+`crates/pun-analyse/tests/fixtures/coverage/string-function-literal-narrowing/` compares the types with PHPStan 2.3.5.

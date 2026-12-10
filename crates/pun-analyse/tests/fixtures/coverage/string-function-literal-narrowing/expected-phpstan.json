@@ -1,0 +1,75 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "narrowing.php",
+   "line": 25,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 28,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 31,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 34,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: array{scheme: non-falsy-string, host: string}",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 37,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-falsy-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 40,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: array{scheme: non-falsy-string, host: string}",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 43,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: non-empty-string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 46,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: string",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 49,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: int",
+   "tip": null
+  },
+  {
+   "file": "narrowing.php",
+   "line": 52,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: string|null",
+   "tip": null
+  }
+ ]
+}
