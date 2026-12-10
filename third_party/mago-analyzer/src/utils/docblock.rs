@@ -288,6 +288,18 @@ where
                         &mut variable_type,
                         &TypeExpansionOptions {
                             self_class: block_context.scope.get_class_like_name(),
+                            static_class_type: block_context.scope.get_class_like().map_or(
+                                expander::StaticClassType::None,
+                                |class| {
+                                    expander::StaticClassType::Object(
+                                        crate::statement::function_like::get_this_type(
+                                            context,
+                                            class,
+                                            block_context.scope.get_function_like(),
+                                        ),
+                                    )
+                                },
+                            ),
                             ..Default::default()
                         },
                     );

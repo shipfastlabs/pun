@@ -1574,3 +1574,15 @@ absorbs `'0'` only by dropping an explicit `non-falsy-string` accessory (`downgr
 callable string is truthy without one. `callable-string|'0'`, also after `is_callable()` on a `string`, was
 `callable-string`; it is `'0'|callable-string`, as the `''` branch above already kept `''|callable-string`.
 `crates/pun-analyse/tests/callable_string_zero.rs` covers it against PHPStan 2.3.5.
+
+## Late-static object type parameters do not re-expand themselves
+
+`ttype/expander.rs` `resolve_static_type()` and `expand_or_fill_type_parameters()`: when `resolve_static_type()` resolves
+`$this` or `static` from `StaticClassType::Object(static_obj)` and copies `static_obj.type_parameters` onto `named`,
+`expand_or_fill_type_parameters()` previously re-expanded those copied parameters under the same `options`
+(`static_class_type: StaticClassType::Object(static_obj)`). Whenever `static_obj.type_parameters` itself contained
+`$this`, `static`, or a compatible late-static object (`MorphTo<Model, $this>` or `MorphTo<Model, static>`), each
+expansion resolved back to `static_obj` with the same parameters and overflowed the stack (`shipfastlabs/pun#325`).
+`resolve_special_class_names()` and `resolve_static_type()` now report when `type_parameters` were copied from
+`static_obj`, and `expand_or_fill_type_parameters()` skips re-expanding those copied arguments while still expanding any
+trailing omitted defaults it fills. `crates/pun-analyse/tests/morph_to_this.rs` covers it against PHPStan 2.3.7.

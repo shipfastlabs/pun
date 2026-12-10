@@ -165,6 +165,7 @@ mod mixed_case_alias;
 mod mixed_spreads;
 mod mixed_subtraction;
 mod mockery;
+mod morph_to_this;
 mod named_argument_registration;
 mod named_method_reflections;
 mod narrowed_mixed_generics;
