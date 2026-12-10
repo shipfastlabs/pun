@@ -5074,3 +5074,14 @@ over a literal array specifies `$needle === $item` per item (InArrayFunctionType
 `in_array(strtolower($x), ['http', 'https'], true)` narrows `$x` the same way. An argument `$a['k'] ?? ''` narrows its
 left side and sets the key on a shape, when the right side is ruled out (TypeSpecifier::create() for a coalesce).
 `crates/pun-analyse/tests/fixtures/coverage/string-function-literal-narrowing/` compares the types with PHPStan 2.3.5.
+
+## `@var` docblock expansion resolves `$this` and `static` in class scope
+
+`utils/docblock.rs` `get_docblock_variables()` expanded `@var` types with `self_class` set and
+`static_class_type: StaticClassType::None`, so `$this` and `static` inside `@var` tags such as
+`/** @var MorphTo<Model, $this> */` stayed unexpanded (`$this($this)`) instead of resolving to the enclosing class's
+`$this` (`$this(Application)`). That caused return-type mismatches against `@return MorphTo<Model, $this>` and left
+an unexpanded `$this` inside the receiver's type parameters on subsequent chained calls (`shipfastlabs/pun#325`).
+`get_docblock_variables()` now passes `StaticClassType::Object(get_this_type(...))` when inside a class-like scope,
+matching PHPStan and preserving class template parameters and `$this` identity even on final classes.
+`crates/pun-analyse/tests/morph_to_this.rs` covers it against PHPStan 2.3.7.

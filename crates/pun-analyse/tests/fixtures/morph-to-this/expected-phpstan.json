@@ -1,0 +1,63 @@
+{
+  "files": {
+    "global.php": {
+      "errors": 2,
+      "messages": [
+        {
+          "message": "PHPDoc tag @var for variable $relation contains unknown class static.",
+          "line": 11,
+          "ignorable": true,
+          "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols",
+          "identifier": "class.notFound"
+        },
+        {
+          "message": "Dumped type: MorphToThis\\MorphTo<MorphToThis\\UniversityCourse, static>",
+          "line": 13,
+          "ignorable": false,
+          "identifier": "phpstan.dumpType"
+        }
+      ]
+    },
+    "morph.php": {
+      "errors": 6,
+      "messages": [
+        {
+          "message": "Dumped type: MorphToThis\\MorphTo<MorphToThis\\EnglishCourse|MorphToThis\\UniversityCourse, $this(MorphToThis\\Application)>",
+          "line": 57,
+          "ignorable": false,
+          "identifier": "phpstan.dumpType"
+        },
+        {
+          "message": "Dumped type: MorphToThis\\MorphTo<MorphToThis\\EnglishCourse|MorphToThis\\UniversityCourse, $this(MorphToThis\\Application)>",
+          "line": 58,
+          "ignorable": false,
+          "identifier": "phpstan.dumpType"
+        },
+        {
+          "message": "Method MorphToThis\\Application::mismatched() should return MorphToThis\\MorphTo<MorphToThis\\EnglishCourse, $this(MorphToThis\\Application)> but returns MorphToThis\\MorphTo<MorphToThis\\EnglishCourse|MorphToThis\\UniversityCourse, $this(MorphToThis\\Application)>.",
+          "line": 71,
+          "ignorable": true,
+          "identifier": "return.type"
+        },
+        {
+          "message": "Dumped type: MorphToThis\\MorphTo<MorphToThis\\UniversityCourse, $this(MorphToThis\\FinalApplication)>",
+          "line": 85,
+          "ignorable": false,
+          "identifier": "phpstan.dumpType"
+        },
+        {
+          "message": "Dumped type: MorphToThis\\Node<$this(MorphToThis\\Node<T (class MorphToThis\\Node, argument)>)>",
+          "line": 113,
+          "ignorable": false,
+          "identifier": "phpstan.dumpType"
+        },
+        {
+          "message": "Dumped type: MorphToThis\\Node<MorphToThis\\Node<$this(MorphToThis\\Node<T (class MorphToThis\\Node, argument)>)>>",
+          "line": 114,
+          "ignorable": false,
+          "identifier": "phpstan.dumpType"
+        }
+      ]
+    }
+  }
+}

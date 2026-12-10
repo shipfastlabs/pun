@@ -1464,7 +1464,7 @@ impl Checker<'_, '_> {
                     ])
                 } else if n.is_this {
                     Type::This(name)
-                } else if n.is_static {
+                } else if n.is_static && !n.name.as_bytes().eq_ignore_ascii_case(b"static") {
                     Type::Static(name, args)
                 } else {
                     let exact = n.is_exact

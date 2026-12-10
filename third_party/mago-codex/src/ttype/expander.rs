@@ -214,7 +214,7 @@ pub fn expand_class_constant_value(
 pub fn specialize_named_object_for_member_lookup(codebase: &CodebaseMetadata, object: &mut TNamedObject) {
     if object.type_parameters.is_none() && !object.is_static && !object.is_this {
         let metadata = codebase.get_class_like_by_name(object.name);
-        expand_or_fill_type_parameters(object, metadata, codebase, &TypeExpansionOptions::default());
+        expand_or_fill_type_parameters(object, metadata, codebase, &TypeExpansionOptions::default(), false);
     }
 }
 
@@ -955,7 +955,7 @@ fn expand_global_reference(
 }
 
 fn expand_object(object: &mut TObject, codebase: &CodebaseMetadata, options: &TypeExpansionOptions) {
-    resolve_special_class_names(object, codebase, options);
+    let copied_static_type_params = resolve_special_class_names(object, codebase, options);
     resolve_special_intersection_members(object, codebase, options);
 
     if let TObject::Named(named) = object
@@ -963,7 +963,7 @@ fn expand_object(object: &mut TObject, codebase: &CodebaseMetadata, options: &Ty
     {
         for intersection_type in intersection_types {
             if let TAtomic::Object(intersection_object) = intersection_type {
-                resolve_special_class_names(intersection_object, codebase, options);
+                let _ = resolve_special_class_names(intersection_object, codebase, options);
             }
         }
     }
@@ -1020,7 +1020,7 @@ fn expand_object(object: &mut TObject, codebase: &CodebaseMetadata, options: &Ty
         }
     }
 
-    expand_or_fill_type_parameters(named, class_metadata, codebase, options);
+    expand_or_fill_type_parameters(named, class_metadata, codebase, options, copied_static_type_params);
 }
 
 fn resolve_generic_static_type(
@@ -1154,21 +1154,27 @@ fn classify_special_class_name(name: &[u8]) -> SpecialClassName {
 }
 
 /// Resolves `static`, `$this`, `self`, and `parent` to their concrete class names.
-fn resolve_special_class_names(object: &mut TObject, codebase: &CodebaseMetadata, options: &TypeExpansionOptions) {
+///
+/// Returns `true` when `type_parameters` were copied directly from `options.static_class_type`.
+fn resolve_special_class_names(
+    object: &mut TObject,
+    codebase: &CodebaseMetadata,
+    options: &TypeExpansionOptions,
+) -> bool {
     let TObject::Named(named) = object else {
-        return;
+        return false;
     };
 
     let special = classify_special_class_name(named.name.as_bytes());
     if matches!(special, SpecialClassName::None) && !named.is_static && !named.is_this {
-        return;
+        return false;
     }
 
     let needs_static_resolution = matches!(special, SpecialClassName::Static | SpecialClassName::This) || named.is_this;
 
     if needs_static_resolution && let StaticClassType::Object(TObject::Enum(static_enum)) = &options.static_class_type {
         *object = TObject::Enum(static_enum.clone());
-        return;
+        return false;
     }
 
     // A pre-bound `static` type also rebinds to an enum receiver, but only when
@@ -1181,11 +1187,11 @@ fn resolve_special_class_names(object: &mut TObject, codebase: &CodebaseMetadata
             || (options.allow_mixin_static_rebind && reaches_through_mixins(static_enum.name, named.name, codebase)))
     {
         *object = TObject::Enum(static_enum.clone());
-        return;
+        return false;
     }
 
     let TObject::Named(named) = object else {
-        return;
+        return false;
     };
 
     let was_this = named.is_this;
@@ -1197,6 +1203,7 @@ fn resolve_special_class_names(object: &mut TObject, codebase: &CodebaseMetadata
             if let Some(self_class) = options.self_class {
                 named.name = self_class;
             }
+            false
         }
         SpecialClassName::Parent => {
             if let Some(self_class) = options.self_class
@@ -1205,9 +1212,10 @@ fn resolve_special_class_names(object: &mut TObject, codebase: &CodebaseMetadata
             {
                 named.name = parent;
             }
+            false
         }
         SpecialClassName::None if named.is_static => resolve_static_type(named, was_this, true, codebase, options),
-        SpecialClassName::None => {}
+        SpecialClassName::None => false,
     }
 }
 
@@ -1238,7 +1246,7 @@ fn resolve_special_intersection_members(
         let TAtomic::Object(mut member) = member else {
             continue;
         };
-        resolve_special_class_names(&mut member, codebase, options);
+        let _ = resolve_special_class_names(&mut member, codebase, options);
         let mut parts = vec![];
         if let TObject::Named(n) = &mut member
             && let Some(inner) = n.intersection_types.take()
@@ -1273,7 +1281,7 @@ fn resolve_static_type(
     check_compatibility: bool,
     codebase: &CodebaseMetadata,
     options: &TypeExpansionOptions,
-) {
+) -> bool {
     match &options.static_class_type {
         StaticClassType::Exact(static_class)
             if !check_compatibility || codebase.is_instance_of(static_class.as_bytes(), named.name.as_bytes()) =>
@@ -1283,6 +1291,7 @@ fn resolve_static_type(
                 codebase.get_class_like_by_name(*static_class).map_or(*static_class, |meta| meta.original_name);
             named.is_static = false;
             named.is_this = false;
+            false
         }
         StaticClassType::Object(TObject::Named(static_obj)) => {
             // When `check_compatibility` is false, `named.name` is the literal
@@ -1300,7 +1309,7 @@ fn resolve_static_type(
                             .any(|name| reaches_through_mixins(name, named.name, codebase)));
 
                 if !crosses_mixin {
-                    return;
+                    return false;
                 }
             }
 
@@ -1311,13 +1320,17 @@ fn resolve_static_type(
             // When the receiver reaches the declaring class through `@mixin`, the
             // declaring class's type parameters do not apply to it; the receiver's
             // own parameters (if any) are the correct ones.
-            if crosses_mixin
+            let copied_static_type_params = if crosses_mixin
                 || (static_obj.type_parameters.is_some() && should_use_static_type_params(named, static_obj, codebase))
             {
                 named.type_parameters.clone_from(&static_obj.type_parameters);
-            } else if static_obj.type_parameters.is_none() {
-                use_own_template_bounds(named, static_obj.name, codebase);
-            }
+                true
+            } else {
+                if static_obj.type_parameters.is_none() {
+                    use_own_template_bounds(named, static_obj.name, codebase);
+                }
+                false
+            };
 
             // PHPStan's GenericStaticType::changeBaseClass(): `static<...>` on a class without templates is the class
             if codebase.get_class_like(static_obj.name.as_bytes()).is_some_and(|k| k.template_types.is_empty()) {
@@ -1337,6 +1350,8 @@ fn resolve_static_type(
                 named.is_static = false;
                 named.is_this = false;
             }
+
+            copied_static_type_params
         }
         StaticClassType::Name(static_class)
             if (!check_compatibility || codebase.is_instance_of(static_class.as_bytes(), named.name.as_bytes())) =>
@@ -1347,8 +1362,9 @@ fn resolve_static_type(
             let effectively_final = is_effectively_final(class_metadata, options);
             named.is_static = !effectively_final;
             named.is_this = !effectively_final && is_this_type;
+            false
         }
-        _ => {}
+        _ => false,
     }
 }
 
@@ -1498,7 +1514,17 @@ fn expand_or_fill_type_parameters(
     class_metadata: Option<&ClassLikeMetadata>,
     codebase: &CodebaseMetadata,
     options: &TypeExpansionOptions,
+    skip_existing_params: bool,
 ) {
+    // Pun: type arguments copied from `options.static_class_type` belong to the outer receiver and
+    // must not be re-expanded against `static_class_type` itself, which otherwise recurses infinitely
+    // whenever those arguments contain `$this`, `static`, or a compatible late-static object.
+    let start_expand_index = if skip_existing_params {
+        named.type_parameters.as_ref().map_or(0, |parameters| parameters.len())
+    } else {
+        0
+    };
+
     if let Some(class_metadata) = class_metadata {
         let template_count = class_metadata.template_types.len();
         let supplied_count = named.type_parameters.as_ref().map_or(0, |parameters| parameters.len());
@@ -1533,8 +1559,10 @@ fn expand_or_fill_type_parameters(
         }
     }
 
-    if let Some(params) = &mut named.type_parameters {
-        for param in params.iter_mut() {
+    if let Some(params) = &mut named.type_parameters
+        && start_expand_index < params.len()
+    {
+        for param in &mut params[start_expand_index..] {
             expand_union(codebase, param, options);
         }
     }
