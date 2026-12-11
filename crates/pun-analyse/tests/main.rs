@@ -121,6 +121,7 @@ mod fluent_arguments;
 mod for_update_narrowing;
 mod foreach_conditional_holders;
 mod foreach_iteration_conditions;
+mod foreach_mixed_key;
 mod function_callable;
 mod function_checks;
 mod generic_defaults;

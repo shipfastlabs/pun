@@ -5085,3 +5085,12 @@ an unexpanded `$this` inside the receiver's type parameters on subsequent chaine
 `get_docblock_variables()` now passes `StaticClassType::Object(get_this_type(...))` when inside a class-like scope,
 matching PHPStan and preserving class template parameters and `$this` identity even on final classes.
 `crates/pun-analyse/tests/morph_to_this.rs` covers it against PHPStan 2.3.7.
+
+## A foreach key over an array with a mixed key parameter
+
+`statement/loop/mod.rs` `analyze_iterator()`: an array whose key parameter is mixed (`array<mixed, mixed>`, as
+`is_array()` narrows `mixed` to) iterated `mixed` keys, so `$name.': '` in the loop body reported
+`binaryOp.invalid`. As PHPStan's `ArrayType::getIterableKeyType()`, a mixed key parameter now iterates as the
+benevolent `(int|string)`; precise keys, iterables and a non-iterable `mixed` iterator are unchanged.
+`crates/pun-analyse/tests/foreach_mixed_key.rs` covers it, with `array<string, mixed>` and plain `mixed` controls,
+against PHPStan 2.3.5.

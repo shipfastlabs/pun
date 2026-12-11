@@ -2611,7 +2611,14 @@ where
                     always_enters_loop = false;
                 }
 
-                let (k, v) = get_array_parameters(array, context.codebase);
+                let (mut k, v) = get_array_parameters(array, context.codebase);
+                // PHPStan's ArrayType::getIterableKeyType(): an array's key is always an array key, so a mixed
+                // key parameter iterates as the benevolent `(int|string)`.
+                if k.is_mixed() {
+                    k = TUnion::from_vec(vec![TAtomic::Scalar(TScalar::int()), TAtomic::Scalar(TScalar::string())]);
+                    k.set_ignore_nullable_issues(true);
+                    k.set_ignore_falsable_issues(true);
+                }
 
                 key_type = Some(add_optional_union_type(k, key_type.as_ref(), context.codebase));
                 value_type = Some(add_optional_union_type(v, value_type.as_ref(), context.codebase));
