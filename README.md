@@ -25,6 +25,8 @@ vendor/bin/pun migrate   # or: vendor/bin/pun init
 vendor/bin/pun check --fix
 ```
 
+In CI, use the GitHub Action (`uses: shipfastlabs/pun@v0.4.9`) or the `ghcr.io/shipfastlabs/pun` Docker images. See [Installation](https://punphp.com/docs/installation).
+
 ## Official Documentation
 
 The documentation is on the [Pun website](https://punphp.com/docs).

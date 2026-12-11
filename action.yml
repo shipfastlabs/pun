@@ -1,0 +1,59 @@
+name: Setup Pun
+description: Install Pun, the PHP formatter, linter, analyser and package manager in one Rust binary, and add it to the PATH.
+author: shipfastlabs
+branding:
+  icon: check-circle
+  color: purple
+
+inputs:
+  version:
+    description: The release to install, such as 0.4.8 or v0.4.8. Default, the latest release.
+    required: false
+    default: latest
+  token:
+    description: GitHub token for finding the latest release and verifying the build attestation, which the action requires.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: The installed Pun version, such as 0.4.8.
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: The directory that holds the pun binary.
+    value: ${{ steps.install.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        PUN_VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ inputs.token }}
+        PUN_INSTALL: ${{ runner.temp }}/pun
+        # gh and a token are always here, so a build attestation that can't be checked is an error, not a skip.
+        PUN_REQUIRE_ATTESTATION: "1"
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" = Windows ]; then
+          echo "::error::Pun ships Linux and macOS binaries only; use a Linux or macOS runner"
+          exit 1
+        fi
+        tag=$PUN_VERSION
+        if [ "$tag" = latest ]; then
+          # The API with a token, so a busy shared runner IP does not hit the anonymous rate limit.
+          tag=$(gh api repos/shipfastlabs/pun/releases/latest --jq .tag_name 2>/dev/null || true)
+        fi
+        bin="$PUN_INSTALL/bin"
+        # The installer checks the SHA-256 checksum and the build attestation. The bin directory
+        # goes on its PATH so it doesn't print shell setup advice.
+        if [ -n "$tag" ] && [ "$tag" != latest ]; then
+          PATH="$bin:$PATH" sh "$GITHUB_ACTION_PATH/docs/public/install" "$tag"
+        else
+          PATH="$bin:$PATH" sh "$GITHUB_ACTION_PATH/docs/public/install"
+        fi
+        echo "$bin" >> "$GITHUB_PATH"
+        version=$("$bin/pun" --version)
+        echo "version=${version#pun }" >> "$GITHUB_OUTPUT"
+        echo "path=$bin" >> "$GITHUB_OUTPUT"

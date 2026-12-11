@@ -32,6 +32,34 @@ Update with `composer update shipfastlabs/pun`. In a project, run `vendor/bin/pu
 
 On its first run, `vendor/bin/pun` downloads the release binary for your platform and checks its SHA-256 checksum. With a signed-in `gh`, it also checks the GitHub build attestation. Set `PUN_REQUIRE_ATTESTATION=1` to require it.
 
+## GitHub Actions
+
+```yaml
+- uses: shipfastlabs/pun@v0.4.9
+  with:
+    version: latest
+- run: pun check
+```
+
+The action installs the release you name (default: the latest), checks its checksum and GitHub build attestation, and puts `pun` on the `PATH`. It runs on Linux and macOS runners. See [CI](/docs/guides/ci).
+
+## Docker
+
+```bash
+docker run --rm -v "$PWD:/app" ghcr.io/shipfastlabs/pun pun format
+```
+
+| Image | Contents |
+| --- | --- |
+| `ghcr.io/shipfastlabs/pun:latest`, `:0.4`, `:0.4.9` | Pun, git and the CA bundle on Alpine |
+| `ghcr.io/shipfastlabs/pun:php8.4`, `:0.4-php8.4`, `:0.4.9-php8.4` | The same on the official PHP CLI image, with bcmath, intl, pcntl, pdo_mysql, pdo_pgsql and zip. Also `php8.3` and `php8.5`. |
+
+Each image runs on amd64 and arm64. Use a PHP image when you run `pun install`, `pun update` or Composer scripts. To add Pun to your own image, copy the binary in:
+
+```dockerfile
+COPY --from=ghcr.io/shipfastlabs/pun:0.4 /usr/local/bin/pun /usr/local/bin/pun
+```
+
 ## Requirements
 
 - Linux or macOS, on x86_64 or arm64. The Linux binary is static, so it runs on glibc and musl (Alpine) systems alike. There is no Windows binary: on Windows, run Pun inside WSL.

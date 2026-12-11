@@ -20,6 +20,8 @@ targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-apple-d
 unix-archive = ".tar.gz"
 source-tarball = false
 github-build-setup = "../build-setup.yml"
+# After the GitHub release is out, publish ghcr.io/shipfastlabs/pun from its binaries.
+post-announce-jobs = ["./publish-docker"]
 
 [dist.github-action-commits]
 "actions/checkout" = "3d3c42e5aac5ba805825da76410c181273ba90b1"
@@ -29,3 +31,6 @@ github-build-setup = "../build-setup.yml"
 
 [dist.github-custom-runners]
 aarch64-apple-darwin = "macos-15"
+
+[dist.github-custom-job-permissions]
+"publish-docker" = { contents = "read", packages = "write", id-token = "write", attestations = "write" }
