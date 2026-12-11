@@ -64,6 +64,9 @@ It moves everything Pun supports and names everything it doesn't. The proof is t
 4. Done. *Done when* migrated Pinkary gives the same `pun lint --fix` result as `rector process`, after format.
 5. Done. *Done when* migrated corpus projects report the same errors as PHPStan.
 6. Done.
+7. Follow-up of #178 (pun.toml `extends`): when phpstan.neon `includes:` a file from `vendor/`, or
+   `.php-cs-fixer.php` requires a config from a package, suggest `extends` on that package's pun.toml instead of
+   inlining the shared rules. Not started.
 
 ## Decisions
 

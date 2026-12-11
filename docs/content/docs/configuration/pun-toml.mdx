@@ -180,6 +180,25 @@ message = "#^Call to an undefined method App\\\\Models\\\\User::#"
 paths = ["app/Http/*"]
 ```
 
+## Sharing a config with extends
+
+`extends` at the top of `pun.toml` builds on another `pun.toml`, such as one a Composer package ships, so many projects keep one copy of their rules:
+
+```toml pun.toml
+extends = "vendor/acme/standards/pun.toml"
+
+[analyse]
+paths = ["app"]
+```
+
+- The path is relative to the file that holds `extends`. A shared file can extend another one. A cycle, or a file that doesn't exist, is a config error.
+- A key in the extending file replaces the shared one. Tables, such as `[lint.rules]`, `[extensions]`, or a rule's options, merge key by key, so a project can change one rule and keep the rest. `style/x` and `lint/style/x` are the same key.
+- In `[lint.rules]`, a level written alone merges with a table of options: over a shared `"warn"`, a project's `{ fix = "off" }` keeps `warn`, and a project's `"error"` keeps the shared options. A table without `level` keeps the shared level, `"off"` included.
+- Lists are replaced, not joined: a project that sets `[files] exclude`, `[[analyse.ignore]]`, or `[[lint.overrides]]` keeps only its own entries. To add to a shared list, repeat its entries.
+- Paths inside the shared file, such as `exclude`, `baseline`, `bootstrap`, or an override's `files`, are read from the project root, as they would be in a copied file.
+- `extends` is valid only at the top level. A shared file can't hold a `composer.json` section. Its `[workspace]` is ignored, so a workspace member can extend the root's `pun.toml`.
+- [`pun config`](/docs/commands/config) prints the merged result. Its TOML output starts with a comment that lists every file it read.
+
 ## [workspace]
 
 `members` lists the package directories of a workspace, or globs that match them. Each member has its own `composer.json`. See [workspaces](/docs/guides/workspaces).

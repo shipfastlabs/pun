@@ -9,6 +9,7 @@ fn dir(files: &[(&str, &str)]) -> PathBuf {
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     for (n, c) in files {
+        std::fs::create_dir_all(d.join(n).parent().unwrap()).unwrap();
         std::fs::write(d.join(n), c).unwrap();
     }
     d
@@ -2132,6 +2133,7 @@ files = ["*tests/Support/TestCase.php*", '*a\[1\]\*.php*', "**/*Controller.php",
     }
 }
 
+mod extends;
 mod options;
 mod phpstan;
 mod rector;

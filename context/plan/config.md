@@ -229,6 +229,41 @@ The assistant's calls where the plan is silent:
 - Two resolved-only keys: `ecosystems` (lint and analyse) and `[analyse] switches`. The TOML starts with
   `# Resolved from <files>.` (no comment when nothing was read). Agent mode keeps its summary line.
 
+**`extends`** (#178, 2026-11-29). A top-level `extends = "<path>"` builds pun.toml on a shared file, such as one a
+Composer package ships, for teams that keep one set of rules for many projects.
+- The merge runs on the TOML tables before their values are checked (`extends.rs`), so the result is what a copied
+  file would hold. Each shared file's shape (unknown keys, types) is checked on its own first, so those errors name it. A key the extending file sets replaces the shared one; tables (`[lint.rules]`, `[extensions]`, a rule's
+  options) merge key by key. The shared file's paths (`exclude`, `baseline`, `bootstrap`, an override's `files`) are
+  read from the project root, unchanged, as in a copy.
+- Rule tables merge on the rule, not the spelling: in `[format|lint|analyse.rules]` a `<command>/` prefix is dropped
+  before the merge (`schema::rule_name`, which `rule_id` uses) when the rest is a known rule ID, so `lint/style/x` in
+  one file and `style/x` in another are one key; any other key (`lint/lint/x`, `analyse/<group>`) stays as written, so
+  its error is the one it gets without `extends`. In `[lint.rules]` a level written alone is
+  `{ level = ... }` when the other file has a table (decided with the user): a project's `{ fix = "off" }` keeps a
+  shared `"warn"`, a project's `"error"` keeps the shared options, and a table without `level` keeps the shared level,
+  `"off"` included. Analyse (`"on"`/`"off"`/options) and format (bool/shorthand/options) values are not levels and
+  are replaced, so a project's `"on"` drops shared analyse options.
+- Arrays are replaced whole, `[[analyse.ignore]]` and `[[lint.overrides]]` included (decided with the user). PHPStan's
+  `includes` joins lists, with `key!:` to replace one; tsconfig's `extends` and Ruff's replace
+  them. Replacing wins because it is the rule the issue states ("keys in the project file override"), it reads the
+  same for every key, and a project can always drop a shared entry, which joining can't offer without a second
+  syntax: joined `paths` would scan the shared file's folders too. The cost is that adding to a shared list means
+  repeating it, which the docs say. A joining key (Ruff's `extend-exclude` style) can come later if users ask.
+- `extends` is relative to the file that holds it, so a shared file can extend another one (a chain); the nearest
+  file wins. A file reached twice in one chain is a cycle error that lists the chain. A missing or unreadable file is
+  an error naming the extending file and the path. A shared file may live outside the project (`../standards`).
+- `extends` is one string at the top level. In any section or `[[lint.overrides]]` it is an unknown key, as any
+  misplaced key. A shared file can't hold a composer.json section, and its unknown keys are reported against the shared
+  file. Its `[workspace]` is dropped: it lays out the shared file's own repo, and a workspace member's pun.toml
+  extending the root's (`extends = "../../pun.toml"`) must work. Value errors found after the merge name the
+  project's pun.toml.
+- `Config::sources` lists the project's pun.toml, then each shared file in chain order, so `pun config`'s
+  `# Resolved from` (TOML output) names them. `Config::config_file` (`pun_toml()`) is the file `load` read (pun.toml
+  or `--config`, whatever its extension), never a shared file. The run cache keys on the resolved config, so a change
+  in a shared file invalidates it.
+- Follow-up, outside #178: `pun migrate` could see a PHPStan `includes:` or a PHP CS Fixer config required from a
+  package and suggest `extends` instead of inlining the shared rules (migrate.md).
+
 **`pun explain <rule>`** (Build 8).
 - It takes a full ID or `<group>/<name>` (no two commands share one today), then an upstream key as written in any
   `[upstream.<tool>]`, then the loose match pun.toml's errors use (other spellings, old `format.` / `lint.` names).
