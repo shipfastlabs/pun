@@ -1,0 +1,15 @@
+<?php
+
+namespace PunProtectedPropertyFollowup;
+
+class ItemsParent
+{
+    /** @var list<int> */
+    public $items;
+}
+
+class ItemsChild extends ItemsParent
+{
+    /** @var list<string> */
+    public $items;
+}

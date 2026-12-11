@@ -468,6 +468,20 @@ impl Checker<'_, '_> {
         allows_dynamic_properties(self, k)
     }
 
+    /// Whether a read of the instance property on `k` from the current scope finds a property that a `@property`
+    /// tag or an extension (Larastan's relations and columns, a universal object crate's any property) adds rather than the
+    /// native one: PHPStan's
+    /// `ClassReflection::getInstanceProperty()` asks them when the scope can't read the native property, on a class
+    /// that allows dynamic properties.
+    pub(super) fn reads_magic_property(&self, k: &ClassLikeMetadata, property: &[u8]) -> bool {
+        let scope = self.class_scope().map(|s| s.name.as_bytes());
+        !crate::laravel::reads_native_property(self.codebase, k.name.as_bytes(), property, scope)
+            && allows_dynamic_properties(self, k)
+            && (k.magic_property_ids.contains_key(&word(property))
+                || is_universal_object_crate(self, k)
+                || (self.class_reflection_extensions()).any(|e| e.has_property(self, k, property)))
+    }
+
     pub(super) fn leave_this(&mut self) {
         self.property_access.this.pop();
         self.property_access.this_tags.pop();

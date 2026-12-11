@@ -1656,26 +1656,15 @@ pub(super) fn inherited_property_doc(
                 .get(&text(name))
                 .map(|t| pun_phpstan::resolve::resolve_str(t, Some(&class.name)));
         }
-        let reflected = if declaring.kind.is_trait() {
-            // `used_traits` also holds the parents' traits: the class that declares the property is the nearest one
-            // that uses the trait itself, else (a trait that a trait uses) the farthest one that has it
-            let chain = || {
-                std::iter::successors(Some(parent), |k| {
-                    k.direct_parent_class
-                        .and_then(|p| c.codebase.get_class_like(p.as_bytes()))
-                })
-                .take(super::overriding::ANCESTRY)
-            };
-            chain()
-                .find(|k| k.direct_trait_names().any(|t| t == declaring.name))
-                .or_else(|| {
-                    chain()
-                        .filter(|k| k.used_traits.contains(&declaring.name))
-                        .last()
-                })
-                .unwrap_or(parent)
+        // A trait's property is declared by the class PHPStan's reflection gives it to, with the declaration that
+        // class keeps: the trait's, or the one a parent already has
+        let (reflected, declaring, p) = if declaring.kind.is_trait() {
+            let (reflected, kept) =
+                crate::codebase::trait_property_class(c.codebase, parent, declaring, &var, false);
+            let p = kept.properties.get(&mago_word::word(&var)).unwrap_or(p);
+            (reflected, kept, p)
         } else {
-            declaring
+            (declaring, declaring, p)
         };
         let stub = c
             .codebase
@@ -1688,7 +1677,11 @@ pub(super) fn inherited_property_doc(
         if let Some(t) = stub {
             return Some(ancestor_types(class, reflected, &t));
         }
-        let own = own_property_doc(c, declaring, p, name);
+        let own = if declaring.kind.is_trait() {
+            trait_property_doc(c, declaring, reflected, p, name)
+        } else {
+            own_property_doc(c, declaring, p, name)
+        };
         return own
             .or_else(|| inherited_property_doc(c, declaring, name, depth + 1))
             .map(|t| ancestor_types(class, declaring, &t));
@@ -1722,6 +1715,41 @@ pub(super) fn own_property_doc(
     property_span(c, p).and_then(|span| {
         let (_, entry, _) = doc_at(c, span)?;
         let scope = scope_at(c, span, Some(declaring));
+        entry
+            .doc
+            .var_types(&scope)
+            .into_iter()
+            .find(|(n, _)| n.is_empty() || n.as_bytes() == name)
+            .map(|(_, t)| t)
+    })
+}
+
+/// A trait property's own `@var` as PhpClassReflectionExtension reads it for `class`, the class that declares it: in the
+/// trait's scope (its `@phpstan-type` aliases, where PHPStan keeps `self` the trait), with `self` that class and the
+/// trait's templates as its `@use` binds them.
+fn trait_property_doc(
+    c: &Checker,
+    trait_like: &ClassLikeMetadata,
+    class: &ClassLikeMetadata,
+    p: &mago_codex::metadata::property::PropertyMetadata,
+    name: &[u8],
+) -> Option<Type> {
+    property_span(c, p).and_then(|span| {
+        let (_, entry, _) = doc_at(c, span)?;
+        let mut scope = scope_at(c, span, Some(trait_like));
+        scope.class = Some(original_name(class));
+        scope.parent = parent_name(c.codebase, class);
+        // only a class's own `use` binds the trait's templates here; one a trait brings leaves them unbound, so no
+        // verdict rests on a template's bound
+        let own_use = class.direct_trait_names().any(|t| {
+            (c.codebase.get_class_like(t.as_bytes()))
+                .is_some_and(|used| used.name == trait_like.name)
+        });
+        if own_use {
+            scope
+                .templates
+                .extend(trait_templates(c, trait_like, class));
+        }
         entry
             .doc
             .var_types(&scope)

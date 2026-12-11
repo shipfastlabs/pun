@@ -28,7 +28,7 @@ use serde_json::value::RawValue;
 use super::declarations::has_tag;
 use super::declared::{self, default_is_null, original_name};
 
-pub(super) const ANCESTRY: usize = 64;
+pub(super) const ANCESTRY: usize = crate::codebase::ANCESTRY;
 use super::Checker;
 use crate::bitset::BitSet;
 

@@ -1,0 +1,8 @@
+includes:
+    - ../../phpstan-tests.neon
+parameters:
+    databaseMigrationsPath:
+        - %rootDir%/../../../tests/application/database/migrations
+    stubFiles:
+        - %rootDir%/../../../tests/Type/data/pun-protected-property-followup/items.stub
+    phpVersion: 80400

@@ -255,6 +255,7 @@ mod trait_constant_initializers;
 mod trait_inherited_phpdoc;
 mod trait_method_tags;
 mod trait_override_chains;
+mod trait_property_context;
 mod trait_type_aliases;
 mod trait_use_templates;
 mod try_certainty;

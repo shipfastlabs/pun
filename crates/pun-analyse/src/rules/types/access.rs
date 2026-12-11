@@ -154,27 +154,37 @@ impl<'a> Checker<'a, '_> {
         }
     }
 
-    /// `getInstanceProperty()`: a declared property, then a `@property` tag of a class that allows dynamic
-    /// properties, then Larastan's model property.
+    /// `getInstanceProperty()` out of any class: a declared property the scope can read, then a `@property` tag of a
+    /// class that allows dynamic properties, then Larastan's model property, then the declared property it can't.
     fn found_property(
         &self,
         t: &Type,
         property: &[u8],
     ) -> Option<pun_phpstan::types::FoundProperty> {
         let k = self.class_like(class_of(t)?).found()?;
-        if let Some(d) = self
+        let native = self
             .codebase
             .get_declaring_property_class(k.name.as_bytes(), property)
             .and_then(|d| self.codebase.get_class_like(d.as_bytes()))
-            && let Some(p) = d.properties.get(&word(property))
-        {
-            return Some(pun_phpstan::types::FoundProperty {
+            .and_then(|d| Some((d, d.properties.get(&word(property))?)))
+            .map(|(d, p)| pun_phpstan::types::FoundProperty {
                 is_public: p.read_visibility.is_public(),
                 is_static: p.flags.is_static(),
                 is_readable: !p.flags.is_virtual_property() || p.hooks.contains_key(&word("get")),
                 readable_type: declared::property_of(self, d, p, &property[1..]),
             });
+        if native.as_ref().is_some_and(|n| n.is_public && !n.is_static) {
+            return native;
         }
+        self.magic_property(k, property).or(native)
+    }
+
+    /// The `@property` tag or Larastan model property `getInstanceProperty()` finds after the declared one.
+    fn magic_property(
+        &self,
+        k: &ClassLikeMetadata,
+        property: &[u8],
+    ) -> Option<pun_phpstan::types::FoundProperty> {
         if property_access::allows_dynamic_properties(self, k)
             && let Some(p) = k
                 .magic_property_ids
@@ -193,7 +203,10 @@ impl<'a> Checker<'a, '_> {
                     }),
             });
         }
-        let larastan = self.larastan?;
+        // ModelAccessorExtension and ModelPropertyExtension answer only for a model
+        let larastan = self
+            .larastan
+            .filter(|_| super::super::larastan::is_model(self, k))?;
         let class = k.original_name.as_str_lossy().into_owned();
         let name = String::from_utf8_lossy(&property[1..]).into_owned();
         let ty = crate::laravel::accessor_type(self.codebase, &class, &name).or_else(|| {
@@ -394,15 +407,22 @@ pub(in super::super) fn property_fetch(
     ) {
         return;
     }
-    // ClassReflection::getProperty(): a native property the scope cannot read leaves the read to a `@property` tag or
-    // an extension's property (Larastan's relation `changes` beside Model's protected `$changes`)
-    let tagged = t.object_class_names().iter().any(|n| {
-        matches!(c.class_like(n), Lookup::Found(k)
-            if property_access::allows_dynamic_properties(c, k)
-                && (k.magic_property_ids.contains_key(&word(property))
-                    || (c.class_reflection_extensions()).any(|e| e.has_property(c, k, property))))
+    // ClassReflection::getInstanceProperty() of each member: every member of a union has to read the property, one
+    // member of an intersection is enough, natively or through a `@property` tag or an extension
+    let scope = c.class_scope().map(|s| s.name.as_bytes());
+    let readable = t.query_members(&|m| {
+        (class_of(m).and_then(|n| c.class_like(n).found())).map_or(Tri::No, |k| {
+            Tri::from(
+                crate::laravel::reads_native_property(
+                    c.codebase,
+                    k.name.as_bytes(),
+                    property,
+                    scope,
+                ) || c.reads_magic_property(k, property),
+            )
+        })
     });
-    if tagged {
+    if readable.yes() {
         return;
     }
     if allowed && !declaring.flags.is_final() {

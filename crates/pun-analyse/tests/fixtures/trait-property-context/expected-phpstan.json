@@ -1,0 +1,16 @@
+{
+    "errors": [
+        {
+            "file": "traits.php",
+            "line": 52,
+            "identifier": "property.phpDocType",
+            "message": "PHPDoc type list<string> of property TraitContext\\Wide::$items is not covariant with PHPDoc type list<int> of overridden property TraitContext\\Narrow::$items."
+        },
+        {
+            "file": "traits.php (in context of class TraitContext\\FinalItemsUser)",
+            "line": 58,
+            "identifier": "property.parentPropertyFinalByPhpDoc",
+            "message": "Property TraitContext\\FinalItemsUser::$items overrides @final property TraitContext\\FinalItems::$items."
+        }
+    ]
+}

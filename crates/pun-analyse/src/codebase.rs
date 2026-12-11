@@ -1514,6 +1514,86 @@ enum Initializer {
     Class(mago_word::Word, mago_word::Word),
 }
 
+/// Whether code in `scope` (a class name, `None` outside any class) can reach a member `declaring` declares with
+/// `visibility`.
+pub(crate) fn is_visible(
+    codebase: &CodebaseMetadata,
+    scope: Option<&[u8]>,
+    declaring: &[u8],
+    visibility: mago_codex::visibility::Visibility,
+) -> bool {
+    use mago_codex::visibility::Visibility;
+    let Some(scope) = scope else {
+        return visibility == Visibility::Public;
+    };
+    match visibility {
+        Visibility::Public => true,
+        Visibility::Private => scope.eq_ignore_ascii_case(declaring),
+        Visibility::Protected => {
+            codebase.is_instance_of(scope, declaring) || codebase.is_instance_of(declaring, scope)
+        }
+    }
+}
+
+/// How far up a class's parents a lookup walks.
+pub(crate) const ANCESTRY: usize = 64;
+
+/// The class that declares, for PHPStan's reflection, `property` (with its `$`) that `trait_like` declares, read on
+/// `class`, and the class-like whose declaration of it that class keeps. It starts at the nearest of `class` and its
+/// parents whose own `use` brings the trait, directly or through the traits it uses (`used_traits` also holds the
+/// parents' traits). BetterReflection doesn't inherit a private property, so that class declares it; a non-private,
+/// non-abstract one a parent already has, natively or from a trait, stays the parent's, with that declaration.
+pub(crate) fn trait_property_class<'a>(
+    codebase: &'a CodebaseMetadata,
+    class: &'a ClassLikeMetadata,
+    trait_like: &'a ClassLikeMetadata,
+    property: &[u8],
+    private: bool,
+) -> (&'a ClassLikeMetadata, &'a ClassLikeMetadata) {
+    let importer = |from: &'a ClassLikeMetadata, trait_like: &ClassLikeMetadata| {
+        std::iter::successors(Some(from), |k| {
+            k.direct_parent_class
+                .and_then(|p| codebase.get_class_like(p.as_bytes()))
+        })
+        .take(ANCESTRY)
+        .find(|k| {
+            k.direct_trait_names().any(|t| {
+                codebase.get_class_like(t.as_bytes()).is_some_and(|used| {
+                    used.name == trait_like.name || used.used_traits.contains(&trait_like.name)
+                })
+            })
+        })
+        .unwrap_or(from)
+    };
+    let mut declaring = (importer(class, trait_like), trait_like);
+    if private {
+        return declaring;
+    }
+    let property = mago_word::word(property);
+    for _ in 0..ANCESTRY {
+        let Some(parent) =
+            (declaring.0.direct_parent_class).and_then(|p| codebase.get_class_like(p.as_bytes()))
+        else {
+            break;
+        };
+        let Some(owner) = (parent.declaring_property_ids.get(&property))
+            .and_then(|o| codebase.get_class_like(o.as_bytes()))
+            .filter(|o| {
+                o.properties
+                    .get(&property)
+                    .is_some_and(|p| !p.read_visibility.is_private() && !p.flags.is_abstract())
+            })
+        else {
+            break;
+        };
+        if !owner.kind.is_trait() {
+            return (owner, owner);
+        }
+        declaring = (importer(parent, owner), owner);
+    }
+    declaring
+}
+
 pub(crate) fn initializer_class(
     metadata: &CodebaseMetadata,
     at: Span,

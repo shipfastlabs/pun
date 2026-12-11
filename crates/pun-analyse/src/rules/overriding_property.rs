@@ -255,13 +255,14 @@ impl<'a> Checker<'a, '_> {
                     .flatten();
                 // A trait's property is declared by the class that uses it.
                 let shown = if declaring.kind == SymbolKind::Trait {
-                    std::iter::successors(Some(u), |a| {
-                        a.direct_parent_class
-                            .and_then(|p| self.codebase.get_class_like(p.as_bytes()))
-                    })
-                    .take(ANCESTRY)
-                    .find(|a| a.used_traits.contains(&declaring.name))
-                    .unwrap_or(u)
+                    crate::codebase::trait_property_class(
+                        self.codebase,
+                        u,
+                        declaring,
+                        dollar.as_bytes(),
+                        p.read_visibility == Visibility::Private,
+                    )
+                    .0
                 } else {
                     declaring
                 };
@@ -343,6 +344,25 @@ pub(super) fn check(c: &mut Checker, node: &PropertyNode, is_readonly: bool) {
 /// parameter's in the constructor's signature: the `@var` above the parameter, else the constructor's `@param`, which
 /// PhpClassReflectionExtension takes for the property.
 fn phpdoc_error(c: &Checker, node: &PropertyNode, k: &ClassLikeMetadata) -> Option<String> {
+    // BetterReflection keeps a non-private property a parent already has over the one a trait brings: the class's
+    // property is then the parent's, whose PHPDoc type is the prototype's own, so there is nothing to compare
+    if let Some(t) = c
+        .in_trait()
+        .and_then(|t| c.codebase.get_class_like(t.as_bytes()))
+        && let Some(p) = t.properties.get(&mago_word::word(node.name))
+        && crate::codebase::trait_property_class(
+            c.codebase,
+            k,
+            t,
+            node.name,
+            p.read_visibility == Visibility::Private,
+        )
+        .0
+        .name
+            != k.name
+    {
+        return None;
+    }
     let name = String::from_utf8_lossy(&node.name[1..]).into_owned();
     let prototype = c.property_prototype(k, &name)?;
     let doc = (prototype.promoted_doc.clone())
