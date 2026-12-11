@@ -9,3 +9,7 @@ updates:
     directory: /docker
     schedule:
       interval: weekly
+    ignore:
+      # Each image stays on its own PHP version; take only the digest updates.
+      - dependency-name: php
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
