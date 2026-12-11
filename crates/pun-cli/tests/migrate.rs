@@ -1328,10 +1328,7 @@ fn rector_settings_without_an_equivalent_are_listed() {
     std::os::unix::fs::symlink(vendor, d.join("vendor")).unwrap();
     let (out, err, code) = pun(&d, &["migrate", "--yes"]);
     assert_eq!((err.as_str(), code), ("", Some(0)), "{out}");
-    assert!(
-        out.contains("\n   no project-wide setting in Pun: lint fixes write class names fully qualified, and `lint/imports/no-unused` removes unused imports\n     withImportNames()\n"),
-        "{out}"
-    );
+    assert!(!out.contains("withImportNames()"), "{out}");
     assert!(
         out.contains("\n   no project-wide setting in Pun; `lint/types/add-param-type-method-call` and `lint/php-8.3/add-const-type` take it as their `treat-classes-as-final` option\n     withTreatClassesAsFinal()\n"),
         "{out}"
@@ -1341,6 +1338,47 @@ fn rector_settings_without_an_equivalent_are_listed() {
         "{out}"
     );
     assert!(!out.contains("withIndent()"), "{out}");
+}
+
+/// Issue #177: rector.php's `withImportNames()` turns on the format rules that import names. On this file Rector 2.9.2
+/// (`.oracle/rector-bin`, with one rule registered so it processes the file) imports `DateTimeInterface`, `Exception`,
+/// `Illuminate\Support\Collection` and `App\Models\User` and shortens their uses; `pun format` then does the same.
+#[test]
+fn rector_import_names_become_the_import_format_rules() {
+    let Some(vendor) = oracle("rector-bin/vendor") else {
+        return;
+    };
+    let rector = "<?php\n\nuse Rector\\Config\\RectorConfig;\n\nreturn RectorConfig::configure()\n    ->withPaths([__DIR__.'/src'])\n    ->withImportNames();\n";
+    let code = "<?php\n\nnamespace App;\n\nfinal class Example\n{\n    public function run(\\DateTimeInterface $at): \\Illuminate\\Support\\Collection\n    {\n        $e = new \\Exception('x');\n\n        return new \\Illuminate\\Support\\Collection([new \\App\\Models\\User()]);\n    }\n}\n";
+    let d = project(
+        "rector-import-names",
+        &[
+            ("composer.json", "{\"require\":{\"php\":\"^8.4\"}}"),
+            ("pint.json", "{\"preset\":\"psr12\"}"),
+            ("rector.php", rector),
+            ("src/a.php", code),
+        ],
+    );
+    std::os::unix::fs::symlink(vendor, d.join("vendor")).unwrap();
+    let (out, err, code) = pun(&d, &["migrate", "--yes"]);
+    assert_eq!((err.as_str(), code), ("", Some(0)), "{out}");
+    assert!(!out.contains("withImportNames()"), "{out}");
+    let toml = std::fs::read_to_string(d.join("pun.toml")).unwrap();
+    assert!(
+        toml.contains("[format.rules]\n\"imports/fully-qualified-strict-types\" = { import-symbols = true }\n\"imports/global-namespace\" = { import-classes = true }\n"),
+        "{toml}"
+    );
+    pun(&d, &["format"]);
+    let formatted = std::fs::read_to_string(d.join("src/a.php")).unwrap();
+    for import in [
+        "use App\\Models\\User;\n",
+        "use DateTimeInterface;\n",
+        "use Exception;\n",
+        "use Illuminate\\Support\\Collection;\n",
+    ] {
+        assert!(formatted.contains(import), "{formatted}");
+    }
+    assert!(!formatted.contains("new \\"), "{formatted}");
 }
 
 /// The PHP 8.2 set read through Rector 2.9.2 (`.oracle/rector-bin`): config/set/php82.php (2.9.0 removed its

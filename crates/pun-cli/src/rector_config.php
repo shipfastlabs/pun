@@ -73,6 +73,7 @@ try {
     $defaults = [
         'auto_import_names' => false,
         'auto_import_doc_block_names' => false,
+        'import_short_classes' => true,
         'remove-unused-imports' => false,
         'treat_classes_as_final' => false,
         'php_version_features' => null,
