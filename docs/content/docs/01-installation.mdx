@@ -51,8 +51,8 @@ docker run --rm -v "$PWD:/app" ghcr.io/shipfastlabs/pun pun format
 
 | Image | Contents |
 | --- | --- |
-| `ghcr.io/shipfastlabs/pun:latest`, `:0.4`, `:0.4.8` | Pun, git and the CA bundle on Alpine |
-| `ghcr.io/shipfastlabs/pun:php8.4`, `:0.4-php8.4`, `:0.4.8-php8.4` | The same on the official PHP CLI image, with bcmath, intl, pcntl, pdo_mysql, pdo_pgsql and zip. Also `php8.3` and `php8.5`. |
+| `ghcr.io/shipfastlabs/pun:latest`, `:0.4`, `:0.4.9` | Pun, git and the CA bundle on Alpine |
+| `ghcr.io/shipfastlabs/pun:php8.4`, `:0.4-php8.4`, `:0.4.9-php8.4` | The same on the official PHP CLI image, with bcmath, intl, pcntl, pdo_mysql, pdo_pgsql and zip. Also `php8.3` and `php8.5`. |
 
 Each image runs on amd64 and arm64. Use a PHP image when you run `pun install`, `pun update` or Composer scripts. To add Pun to your own image, copy the binary in:
 
