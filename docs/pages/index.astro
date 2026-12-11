@@ -5,13 +5,14 @@ import Home from "./_home/Home.astro";
 
 // The homepage. Everything else on the site is Markdown under content/.
 const { config } = data;
-const pageTitle = "Pun: the ultrafast unified PHP toolchain";
+const pageTitle = "PHP Formatter, Linter and Static Analyzer in One Tool | Pun";
 const pageDescription =
-  "An all-in-one PHP toolchain in one Rust binary: format, lint, analyse, migrate and Composer-compatible package installs.";
+  "Pun is a fast, unified PHP toolchain: a PHP formatter, linter and static analyzer in one binary. Migrate from Pint, PHP-CS-Fixer, Rector and PHPStan in one step.";
 ---
 
 <PageLayout
   analytics={config.analytics}
+  appleIcon={config.appleIcon}
   banner={config.banner}
   favicon={config.favicon}
   fontCssVars={data.fontCssVars}
@@ -19,7 +20,7 @@ const pageDescription =
   navigation={data.navigation}
   ogEnabled={config.og.enabled}
   ogImage="/og.png"
-  ogImageAlt="Pun: ultrafast unified PHP tooling."
+  ogImageAlt="Pun, the ultrafast unified PHP toolchain: a running purple elephant mascot."
   ogImageSize={{ width: 1200, height: 630 }}
   page={{ description: pageDescription, route: "/", title: pageTitle }}
   searchEnabled={config.search.enabled}

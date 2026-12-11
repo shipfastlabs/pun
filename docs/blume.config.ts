@@ -14,7 +14,7 @@ const dotted = [...new Set(rules.rules.flatMap((rule) => [rule.id, `${rule.comma
 export default defineConfig({
   title: "Pun",
   description:
-    "An all-in-one PHP toolchain in one Rust binary: format, lint, and analyse PHP 8.4+ projects and install their Composer packages, with one binary and one pun.toml.",
+    "Pun is a fast, unified PHP toolchain: a PHP formatter, linter and static analyzer in one binary, with one pun.toml. It also installs Composer packages.",
   logo: { image: "/logo.svg", text: "" },
 
   content: {
@@ -78,8 +78,20 @@ export default defineConfig({
   seo: {
     organization: {
       name: "Pun",
-      logo: "/app-icon.svg",
+      logo: "/icon.png",
       sameAs: ["https://github.com/shipfastlabs/pun"],
+    },
+    software: {
+      name: "Pun",
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "Linux, macOS",
+      license: "MIT",
+      price: 0,
+      sameAs: ["https://github.com/shipfastlabs/pun", "https://packagist.org/packages/shipfastlabs/pun"],
+    },
+    metatags: {
+      "theme-color": "#5B3FD9",
+      keywords: "PHP formatter, PHP linter, PHP static analyzer, PHP static analysis, unified PHP toolchain, Pint, PHP-CS-Fixer, PHPStan, Larastan, Rector, Composer",
     },
   },
 });
