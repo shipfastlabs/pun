@@ -620,6 +620,7 @@ mod tests {
             conditions: Default::default(),
             strict: Default::default(),
             exceptions: &exceptions,
+            additional_constructors: &[],
             too_wide: Default::default(),
             include_settings: &settings,
             include_state,

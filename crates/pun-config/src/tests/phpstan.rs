@@ -214,7 +214,6 @@ fn reads_level_paths_ignores_and_includes() {
             "build/custom.neon",
             "foo/bar",
             "phpstan/phpstan-webmozart-assert",
-            "parameter additionalConstructors",
             "parameter checkBenevolentUnionTypes",
             "parameter checkMissingTypehints",
             "parameter universalObjectCratesClasses",
@@ -232,6 +231,12 @@ fn reads_level_paths_ignores_and_includes() {
         p.changed,
         [
             (
+                "additionalConstructors".to_string(),
+                pun_phpstan::Value::Array(pun_phpstan::Array::list([pun_phpstan::Value::str(
+                    "App\\Bag::setUp"
+                )]))
+            ),
+            (
                 "checkFunctionNameCase".to_string(),
                 pun_phpstan::Value::Bool(true)
             ),
@@ -244,10 +249,6 @@ fn reads_level_paths_ignores_and_includes() {
     assert_eq!(
         why("parameter checkMissingTypehints"),
         "the level sets it; Pun's analyse presets decide it"
-    );
-    assert_eq!(
-        why("parameter additionalConstructors"),
-        "no pun.toml setting for this parameter yet"
     );
     assert_eq!(
         why("parameter universalObjectCratesClasses"),
@@ -272,12 +273,14 @@ fn reads_level_paths_ignores_and_includes() {
     for line in [
         "\"undefined/function\" = { check-function-name-case = true }",
         "\"undefined/method\" = { check-function-name-case = true }",
+        "\"classes/uninitialized-readonly\" = { additional-constructors = ['App\\Bag::setUp'] }",
+        "\"types/readonly-property-write\" = { additional-constructors = ['App\\Bag::setUp'] }",
     ] {
         assert!(text.contains(&format!("\n{line}\n")), "{line}\n{text}");
     }
     // PHPStan's opt-in throw-type covariance is not in the level preset, so nothing turns it off.
     assert!(!text.contains("throws-not-covariant"), "{text}");
-    assert_eq!(done.options, 1);
+    assert_eq!(done.options, 2);
     let cfg = crate::from_toml(&d, &text).unwrap();
     assert!(cfg.analyse.bleeding_edge);
     let function = cfg

@@ -117,7 +117,7 @@ All from Pushpak unless marked "assistant's call"; dated 2026-10-17 unless given
 - **No aliases.** Renames are breaking, and that's fine until 1.0. An old or upstream name in pun.toml is an error that
   names the Pun ID.
 - **No compatibility-only keys or options** (Pushpak, 2026-11-23, before the first beta): `pun analyse` has
-  no `--memory-limit` and no `table` or `prettyJson` format; the 12 PHPStan parameters Pun's analyser doesn't read
+  no `--memory-limit` and no `table` or `prettyJson` format; the 11 PHPStan parameters Pun's analyser doesn't read
   (`NO_READER` in scripts/gen-phpstan-parameters.py) are not rule options, so migrate reports them; and pun.toml keys
   from before the beta (a top-level `preset`, `[format] paths`, `preset = "per"`/`"symfony"`, `fix = "apply"` or
   `"safe-only"`, `severity`, the `"info"` level) fail as ordinary unknown keys or values, with no message of their own.
@@ -407,7 +407,7 @@ Done: the gate passed at ea7a84bc2d4c4f4b90ad177d911e6ade3accf253.
 | analyse constant-array unions: Mago joins `$c ? [$v] : []` into `array{0?: int}` where PHPStan keeps `array{}\|array{int}`; `offsetAccess.notFound` and other messages then describe the holder differently (gap in tests/compound_assignment_reads.rs) | todo |
 | analyse `analyse/classes/invalid-new` (not ported): InstantiationRuleTest::testBug4548 needs PHPStan 2.3's class-constant access type (`@param static::*` in a non-final class stays unresolved until `static` is known); its other level-5 gaps belong to other rules (`new.resultUnused`, `return.type`) | todo |
 | analyse dead-code: statement-level `/** @throws */` overriding (unused-variable/unused-parameter cases left out of the coverage fixtures), `$a[\\null]` printing in `assign.redundant`, Mago widening an array after `$a[true] = 1` | todo |
-| analyse 3 follow-up: `analyse/undefined/constant` keeps `defined()`/`define()` guards per branch, not merged through scopes; `analyse/classes/uninitialized-property` has no `additionalConstructors` or read-write property extensions, and only functions and `$this` methods declared `never` end a flow | todo |
+| analyse 3 follow-up: `analyse/undefined/constant` keeps `defined()`/`define()` guards per branch, not merged through scopes; `analyse/classes/uninitialized-property` has no read-write property extensions, and only functions and `$this` methods declared `never` end a flow | todo |
 | analyse 3 follow-up (named arguments): a user parameter's type in `Missing parameter` is Mago's type id read as PHPDoc; combined variants union their type descriptions as text | todo |
 | analyse 3 follow-up (property hooks, level 3): `analyse/classes/set-hook-without-assign` follows a set hook's flow by statement and differs from PHPStan: a loop runs zero or more times and constant conditions are not evaluated; only a `throw`/`exit` statement ends a path (not a call to a `never` function); `try`/`switch` count an assignment anywhere inside as certain; a method call on `$this` does not forget the assignment (PHPStan does); a statement that ends the hook counts with the scope before it | todo |
 | analyse 3 follow-up: `analyse/classes/read-write-only-property` and `analyse/classes/internal-constant-access` check `$this` only (checkThisOnly, levels 0-1); from level 2 they need any expression's type | todo |
