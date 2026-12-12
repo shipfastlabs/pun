@@ -884,7 +884,42 @@ impl Facts {
                             .is_some_and(|c| c.kind.is_enum()),
                         _ => false,
                     });
-                if unknown(t) || enum_property {
+                // PHPStan's native type of a built-in method is its signature, so a member of
+                // `ReflectionAttribute::newInstance()` (`object`, `@return T`) has a mixed native type.
+                let builtin_object = match crate::syntax::unparenthesize(object) {
+                    Expression::Call(Call::Method(c)) => Some((c.object, &c.method)),
+                    Expression::Call(Call::NullSafeMethod(c)) => Some((c.object, &c.method)),
+                    _ => None,
+                }
+                .is_some_and(|(receiver, method)| {
+                    let ClassLikeMemberSelector::Identifier(method) = method else {
+                        return false;
+                    };
+                    let r = crate::syntax::unparenthesize(receiver).span();
+                    (artifacts
+                        .expression_types
+                        .get(&(r.start.offset, r.end.offset)))
+                    .is_some_and(|t| {
+                        t.types.iter().any(|t| match t {
+                            TAtomic::Object(TObject::Named(n)) => {
+                                (self.codebase)
+                                    .get_declaring_method_class(n.name.as_bytes(), method.value)
+                                    .is_some_and(|c| is_builtin_class(c.as_bytes()))
+                                    && (self.codebase)
+                                        .get_declaring_method(n.name.as_bytes(), method.value)
+                                        .and_then(|m| m.return_type_declaration_metadata.as_ref())
+                                        .is_some_and(|d| {
+                                            matches!(
+                                                d.type_union.types.as_ref(),
+                                                [TAtomic::Object(TObject::Any)]
+                                            )
+                                        })
+                            }
+                            _ => false,
+                        })
+                    })
+                });
+                if unknown(t) || enum_property || builtin_object {
                     untyped.insert((span.start.offset, span.end.offset));
                 }
             });
