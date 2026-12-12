@@ -3,7 +3,7 @@ title: pun composer
 description: Run other Composer commands.
 ---
 
-Run Composer commands that have no `pun` command of their own: `dump-autoload`, `run-script` and `exec`.
+Run Composer commands that have no `pun` command of their own: `dump-autoload`, `run-script`, `exec` and `config` for credentials.
 
 ## Usage
 
@@ -20,6 +20,9 @@ pun composer test
 pun composer run --list
 pun composer exec phpstan -- analyse --memory-limit=1G
 pun composer exec --list
+pun composer config http-basic.repo.example.com <username> <password>
+pun composer config --global github-oauth.github.com <token>
+pun composer config --unset bearer.repo.example.com
 ```
 
 ## Options
@@ -66,6 +69,15 @@ For `exec`:
 | `--no-cache` | The binary sees `COMPOSER_CACHE_DIR=/dev/null`. |
 | `--no-plugins`, `--no-scripts` | Taken, as in Composer. They change nothing here. |
 
+For `config`:
+
+| Option | Description |
+| --- | --- |
+| `<kind>.<host> <value>...` | The credential and its value: `http-basic` (username, password), `github-oauth`, `gitlab-oauth` and `bearer` (a token), `gitlab-token` (a token, or a username and a token), `bitbucket-oauth` (consumer key, consumer secret), `forgejo-token` (username, access token) and `custom-headers` (one or more `Name: Value` headers). |
+| `--unset` | Remove the credential. |
+| `-g`, `--global` | Use the auth.json in `COMPOSER_HOME`. |
+| `-f`, `--file=<file>` | Use this composer.json, and the auth.json beside it. |
+
 For every command, before or after its name:
 
 | Option | Description |
@@ -105,9 +117,15 @@ A script also runs as `pun composer <script>`, or by a name from `scripts-aliase
 - Without a binary, in a terminal, asks which binary to run; otherwise, and with `--list`, lists the files of the bin dir (without a `.bat` beside its binary) and composer.json's `bin`, marked `(local)`.
 - Exits with the binary's exit code, after Composer's line about it when it isn't 0.
 
+`config`:
+
+- Writes the credential to the auth.json beside composer.json (with `--global`, in `COMPOSER_HOME`), and takes the same credential out of composer.json's `config`, as Composer does. Both files match `composer config` byte for byte.
+- Creates a missing auth.json readable by its owner only (mode 0600). With `--global`, also creates a missing `config.json`.
+
 ## Limitations
 
-- Besides `install`, `update`, `require` and `remove`, only `dump-autoload`, `run-script` and `exec` exist. Any other command exits 2.
+- Besides `install`, `update`, `require` and `remove`, only `dump-autoload`, `run-script`, `exec` and `config` exist. Any other command exits 2.
+- `config` only writes and unsets credentials. Reading a setting, any other setting, and `--list`, `--editor`, `--auth`, `--json`, `--merge`, `--append`, `--source` and `--absolute` exit 2.
 - `exec` doesn't take Composer's `--help`, `--version` or `--profile` after the binary: put them before `exec`, or after `--` for the binary.
 - `run-script` without a script name outside a terminal exits 2.
 
