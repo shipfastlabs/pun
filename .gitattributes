@@ -4,7 +4,6 @@ crates/pun-lint/tests/mago/style-require-todo-reference/Mago/*_comment_prefixes_
 # The Composer package (composer.json, composer/) is this repository's archive: everything else stays out of it, so
 # `composer require shipfastlabs/pun` downloads the shim, not the Rust source. Add each new top-level path here.
 /.agents export-ignore
-/action.yml export-ignore
 /.claude export-ignore
 /.github export-ignore
 /.gitattributes export-ignore
@@ -18,7 +17,11 @@ crates/pun-lint/tests/mago/style-require-todo-reference/Mago/*_comment_prefixes_
 /crates export-ignore
 /dist-workspace.toml export-ignore
 /docker export-ignore
-/docs export-ignore
+# The setup action (action.yml) runs docs/public/install, so both stay in the archive GitHub Actions downloads.
+/docs/** export-ignore
+/docs/public -export-ignore
+/docs/public/** export-ignore
+/docs/public/install -export-ignore
 /licenses export-ignore
 /rustfmt.toml export-ignore
 /scripts export-ignore

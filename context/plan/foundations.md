@@ -42,7 +42,8 @@ use the brand colours. The rule pages and "Coming from" pages are plan/docs.md.
 
 - **Composer package `shipfastlabs/pun`.** `composer.json` sits at the repo root and `composer/bin/pun` is the shim.
   `.gitattributes` export-ignores everything else, so a tag's zipball holds only `composer.json`, the shim, the README,
-  LICENSE and the Laravel Boost guideline and skill (`resources/boost/`). On first run the shim downloads
+  LICENSE, the Laravel Boost guideline and skill (`resources/boost/`), and the setup action (`action.yml` and the
+  `docs/public/install` it runs, since GitHub Actions downloads the same archive). On first run the shim downloads
   `punphp-<target>.tar.gz` from the tag's GitHub release, checks its `.sha256` and caches the binary in Composer's
   bin directory (`vendor/bin/pun-<version>-<target>`). The shim's `PUN_VERSION` follows the workspace version.
 - **Standalone installer** `docs/public/install`, served as `https://punphp.com/install` (Pushpak).
