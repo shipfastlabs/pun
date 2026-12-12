@@ -1106,6 +1106,10 @@ fn handle_variadic_array_element<'arena, A>(
                 continue;
             }
 
+            // InitializerExprTypeResolver::getArrayType: an unpacked `iterable<V>` (mixed key) degrades the
+            // literal to `array<V>`, whose keys are `(int|string)`
+            let key_type = if key_type.is_mixed() { Cow::Owned(get_arraykey()) } else { key_type };
+
             let is_string_key = union_comparator::is_contained_by(
                 context.codebase,
                 &key_type,

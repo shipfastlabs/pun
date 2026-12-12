@@ -5094,3 +5094,12 @@ matching PHPStan and preserving class template parameters and `$this` identity e
 benevolent `(int|string)`; precise keys, iterables and a non-iterable `mixed` iterator are unchanged.
 `crates/pun-analyse/tests/foreach_mixed_key.rs` covers it, with `array<string, mixed>` and plain `mixed` controls,
 against PHPStan 2.3.5.
+
+## Spreading an iterable with a mixed key
+
+`expression/array.rs` `handle_variadic_array_element()`: an unpacked `iterable<V>` or `Traversable<V>` has a mixed
+key, which failed the array-key check and was skipped, so `[...$roles]` was `array{}` and `collect([...$roles])`
+inferred `Collection<*NEVER*, *NEVER*>`. As PHPStan's `InitializerExprTypeResolver::getArrayType()`, which degrades
+the literal to a general array with the iterable's key, a mixed key now becomes `array-key`, so the literal is
+`array<V>` and a generic built from it infers `(int|string)` keys and `V`. `crates/pun-analyse/tests/spread_iterable.rs`
+covers it, with int-keyed, string-keyed and wrong-callback controls, against PHPStan 2.4.0.

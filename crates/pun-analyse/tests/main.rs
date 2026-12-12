@@ -238,6 +238,7 @@ mod signatures;
 mod single_call_arguments;
 mod soap_client;
 mod source_aliases;
+mod spread_iterable;
 mod sprintf_literal_strings;
 mod statements;
 mod static_of_fewer_templates;
