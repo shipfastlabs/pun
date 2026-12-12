@@ -13,6 +13,12 @@ fn package(root: &Path) -> Option<&Path> {
     }
 }
 
+/// The app's `vendor` directory. The Testbench skeleton's is the package's own: Larastan's ApplicationResolver links
+/// `<skeleton>/vendor` to it before it boots (createSymlinkToVendorPath()), so the link need not exist yet.
+pub(crate) fn vendor(root: &Path) -> PathBuf {
+    package(root).map_or_else(|| root.join("vendor"), |package| package.join("vendor"))
+}
+
 /// A scalar of the block or flow sequence: quoted as YAML quotes it, or plain up to a comment.
 fn scalar(text: &str) -> String {
     let text = text.trim();

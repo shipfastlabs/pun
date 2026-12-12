@@ -242,7 +242,7 @@ fn testbench_auth_model() {
             std::env::temp_dir().join(format!("pun-testbench-auth-{env}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let skeleton = root.join("vendor/orchestra/testbench-core/laravel");
-        let framework = skeleton.join("vendor/laravel/framework/src/Illuminate/Foundation");
+        let framework = root.join("vendor/laravel/framework/src/Illuminate/Foundation");
         for dir in [
             framework.clone(),
             skeleton.join("bootstrap"),
@@ -321,6 +321,72 @@ fn testbench_auth_model() {
                 8,
                 "method.notFound".to_string(),
                 "Call to an undefined method Illuminate\\Foundation\\Auth\\User::isEditor()."
+                    .to_string()
+            )
+        ]
+    );
+}
+
+/// A package's Testbench skeleton reads the package's own `vendor/`, which Larastan's ApplicationResolver links to
+/// `<skeleton>/vendor` before it boots, so the result must not depend on that link existing yet (a fresh install).
+/// `$app['config']` in an untyped override of Testbench's `defineEnvironment()` resolves through the core aliases of
+/// the framework's Application.php. PHPStan 2.4.0 with Larastan 3.16.0 and Testbench 10 in a Laravel 12.77.0 package,
+/// with the link deleted, dumps `Illuminate\Config\Repository` and reports the undefined method, not
+/// `Cannot call method set() on mixed.`
+#[test]
+fn testbench_vendor_without_skeleton_link() {
+    let root = std::env::temp_dir().join(format!("pun-testbench-vendor-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let skeleton = root.join("vendor/orchestra/testbench-core/laravel");
+    let framework = root.join("vendor/laravel/framework/src/Illuminate/Foundation");
+    for dir in [
+        framework.clone(),
+        skeleton.join("bootstrap"),
+        root.join("src"),
+    ] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    std::fs::write(skeleton.join("bootstrap/app.php"), "<?php\n").unwrap();
+    std::fs::write(
+        framework.join("Application.php"),
+        "<?php\n\nnamespace Illuminate\\Foundation;\n\nclass Application extends \\Illuminate\\Container\\Container\n{\n    const VERSION = '12.77.0';\n\n    public function registerCoreContainerAliases()\n    {\n        foreach ([\n            'config' => [\\Illuminate\\Config\\Repository::class, \\Illuminate\\Contracts\\Config\\Repository::class],\n        ] as $key => $aliases) {\n            foreach ($aliases as $alias) {\n                $this->alias($key, $alias);\n            }\n        }\n    }\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("testbench.php"),
+        "<?php\n\nnamespace Illuminate\\Contracts\\Container {\n    interface Container {}\n}\n\nnamespace Illuminate\\Container {\n    /** @implements \\ArrayAccess<string, mixed> */\n    class Container implements \\ArrayAccess, \\Illuminate\\Contracts\\Container\\Container\n    {\n        public function offsetExists($key): bool {}\n\n        public function offsetGet($key): mixed {}\n\n        public function offsetSet($key, $value): void {}\n\n        public function offsetUnset($key): void {}\n    }\n}\n\nnamespace Illuminate\\Contracts\\Config {\n    interface Repository\n    {\n        /** @return void */\n        public function set(array|string $key, mixed $value = null);\n    }\n}\n\nnamespace Illuminate\\Config {\n    class Repository implements \\Illuminate\\Contracts\\Config\\Repository\n    {\n        /** @return void */\n        public function set(array|string $key, mixed $value = null) {}\n    }\n}\n\nnamespace Orchestra\\Testbench {\n    abstract class TestCase\n    {\n        /**\n         * @param  \\Illuminate\\Foundation\\Application  $app\n         * @return void\n         */\n        protected function defineEnvironment($app) {}\n    }\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("src/Probe.php"),
+        "<?php\n\nnamespace Acme\\Widget;\n\nabstract class Probe extends \\Orchestra\\Testbench\\TestCase\n{\n    protected function defineEnvironment($app): void\n    {\n        $app['config']->set('database.default', 'testing');\n        \\PHPStan\\dumpType($app['config']);\n        $app['config']->missing();\n    }\n}\n",
+    )
+    .unwrap();
+    let mut parameters = Array::new();
+    parameters.set(Key::from("level"), Parameter::Str("max".into()));
+    parameters.set(Key::from("noModelMake"), Parameter::Bool(true));
+    let mut project = Project::from_config(&root, &parameters);
+    project.analysed = vec![root.join("src/Probe.php")];
+    project.scanned = vec![
+        root.join("testbench.php"),
+        framework.join("Application.php"),
+    ];
+    let got: Vec<_> = (run(&project).unwrap().into_iter())
+        .map(|e| (e.line, e.identifier, e.message))
+        .collect();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        got,
+        [
+            (
+                10,
+                "phpstan.dumpType".to_string(),
+                "Dumped type: Illuminate\\Config\\Repository".to_string()
+            ),
+            (
+                11,
+                "method.notFound".to_string(),
+                "Call to an undefined method Illuminate\\Config\\Repository::missing()."
                     .to_string()
             )
         ]

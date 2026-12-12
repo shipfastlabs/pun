@@ -64,7 +64,7 @@ pub(crate) struct App {
 
 impl App {
     pub(crate) fn load(root: &Path) -> App {
-        let framework = root.join("vendor/laravel/framework");
+        let framework = super::testbench::vendor(root).join("laravel/framework");
         let env = dot_env(root);
         let auth = auth_config(root, &framework, &env);
         let mut app = App {
@@ -276,7 +276,7 @@ fn core_aliases(path: &Path) -> Vec<(String, Vec<String>)> {
 
 /// The string bindings of the framework's service providers, each with the class its closure instantiates.
 pub(crate) fn framework_bindings(root: &Path) -> Vec<(String, String)> {
-    let framework = root.join("vendor/laravel/framework/src/Illuminate");
+    let framework = super::testbench::vendor(root).join("laravel/framework/src/Illuminate");
     crate::php_files(&framework, &["php".to_string()])
         .iter()
         .filter(|path| path.to_string_lossy().ends_with("ServiceProvider.php"))

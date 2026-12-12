@@ -74,7 +74,7 @@ fn collect_bundled(
 }
 
 fn package(root: &Path) -> PathBuf {
-    let installed = root.join("vendor/larastan/larastan");
+    let installed = super::testbench::vendor(root).join("larastan/larastan");
     let own = std::fs::read_to_string(root.join("composer.json"))
         .ok()
         .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
@@ -100,7 +100,8 @@ fn collect(base: &Path, dir: &Path, found: &mut BTreeMap<PathBuf, PathBuf>) {
 
 pub(crate) fn laravel_version(root: &Path) -> Option<String> {
     let source = std::fs::read_to_string(
-        root.join("vendor/laravel/framework/src/Illuminate/Foundation/Application.php"),
+        super::testbench::vendor(root)
+            .join("laravel/framework/src/Illuminate/Foundation/Application.php"),
     )
     .ok()?;
     let rest = &source[source.find("const VERSION = ")? + "const VERSION = ".len()..];

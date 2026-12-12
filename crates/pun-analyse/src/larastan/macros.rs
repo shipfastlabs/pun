@@ -51,7 +51,7 @@ pub(crate) enum Definition {
 }
 
 pub(crate) fn discovered_providers(root: &Path) -> Vec<PathBuf> {
-    let composer = root.join("vendor/composer");
+    let composer = super::testbench::vendor(root).join("composer");
     let Some(installed) = std::fs::read(composer.join("installed.json"))
         .ok()
         .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
@@ -131,7 +131,7 @@ impl Macros {
         files.extend_from_slice(bootstrap);
         let php = ["php".to_string()];
         files.extend(crate::php_files(&root.join("app/Providers"), &php));
-        let framework = root.join("vendor/laravel/framework/src/Illuminate");
+        let framework = super::testbench::vendor(root).join("laravel/framework/src/Illuminate");
         files.extend(crate::php_files(&framework.join("Support/Facades"), &php));
         files.push(framework.join("Foundation/Providers/FoundationServiceProvider.php"));
         files.extend(discovered_providers(root));

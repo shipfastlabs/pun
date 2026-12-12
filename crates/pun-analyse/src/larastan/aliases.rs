@@ -47,7 +47,7 @@ impl Value {
 }
 
 pub(crate) fn load(root: &Path) -> Vec<(String, String)> {
-    let installed = json(&root.join("vendor/composer/installed.json"));
+    let installed = json(&super::testbench::vendor(root).join("composer/installed.json"));
     let packages = installed.get("packages").unwrap_or(&installed).as_array();
     let framework = packages
         .into_iter()
@@ -55,8 +55,8 @@ pub(crate) fn load(root: &Path) -> Vec<(String, String)> {
         .find(|p| p["name"] == "laravel/framework")
         .and_then(|p| p["install-path"].as_str())
         .map_or_else(
-            || root.join("vendor/laravel/framework"),
-            |p| root.join("vendor/composer").join(p),
+            || super::testbench::vendor(root).join("laravel/framework"),
+            |p| super::testbench::vendor(root).join("composer").join(p),
         );
     let defaults = returned(
         &framework.join("src/Illuminate/Support/Facades/Facade.php"),
