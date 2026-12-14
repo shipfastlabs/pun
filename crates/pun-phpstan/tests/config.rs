@@ -117,6 +117,18 @@ fn edge_case_configs() {
     );
 }
 
+/// A link at `link` to the existing `target`: Windows links files and directories differently.
+fn symlink(target: &Path, link: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    if target.is_dir() {
+        std::os::windows::fs::symlink_dir(target, link).unwrap();
+    } else {
+        std::os::windows::fs::symlink_file(target, link).unwrap();
+    }
+}
+
 #[test]
 fn corpus_configs() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -155,10 +167,10 @@ fn corpus_configs() {
         for entry in std::fs::read_dir(&project).unwrap() {
             let entry = entry.unwrap();
             if entry.file_name() != "vendor" {
-                std::os::unix::fs::symlink(entry.path(), farm.join(entry.file_name())).unwrap();
+                symlink(&entry.path(), &farm.join(entry.file_name()));
             }
         }
-        std::os::unix::fs::symlink(&vendor, farm.join("vendor")).unwrap();
+        symlink(&vendor, &farm.join("vendor"));
         let cwd = farm.to_string_lossy().into_owned();
         // What `vendor/bin/phpstan` finds in a project (no extension-installer in .oracle/phpstan).
         let o = options(&farm, &case, Options::for_project(&cwd));

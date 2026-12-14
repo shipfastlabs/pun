@@ -1222,7 +1222,10 @@ fn files_paths_stay_in_the_project() {
     let root = d.join("project");
     std::fs::create_dir_all(root.join("app")).unwrap();
     std::fs::create_dir_all(d.join("outside")).unwrap();
+    #[cfg(unix)]
     std::os::unix::fs::symlink(d.join("outside"), root.join("link")).unwrap();
+    #[cfg(windows)]
+    std::os::windows::fs::symlink_dir(d.join("outside"), root.join("link")).unwrap();
     let outside = d.join("outside").display().to_string();
     let escaping = ["../outside".to_string(), outside, "link".to_string()];
     let at = root.join("pun.toml").display().to_string();
