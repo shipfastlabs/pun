@@ -31,7 +31,7 @@ fn find_php() -> Result<PathBuf, String> {
     let mut found = Vec::new();
     for dir in std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()) {
         for name in ["php", "php8.5", "php85"] {
-            let php = dir.join(name);
+            let php = dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
             if !php.is_file() {
                 continue;
             }
