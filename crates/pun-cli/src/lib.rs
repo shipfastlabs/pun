@@ -15,6 +15,7 @@ mod exec;
 mod extensions;
 pub mod finder;
 mod fix_report;
+mod fs_compat;
 mod github;
 mod init;
 mod install;

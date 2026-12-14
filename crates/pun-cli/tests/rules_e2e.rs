@@ -58,8 +58,7 @@ fn every_rule_matches_pint() {
                 );
                 return failures;
             };
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(modules, dir.join("node_modules")).unwrap();
+            common::symlink(modules, dir.join("node_modules")).unwrap();
         }
         let (code, stdout) = pun(&dir, &["check"]);
         if i64::from(code) != case["test_exit"].as_i64().unwrap() {

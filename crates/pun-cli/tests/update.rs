@@ -796,7 +796,7 @@ fn workspaces_follow_the_guide() {
 
     // A member linked in from outside the repo is refused too, so `require -p` can't edit its composer.json.
     let ext = read(&root, "../ext/log/composer.json");
-    std::os::unix::fs::symlink(d.join("ext/log"), root.join("packages/log")).unwrap();
+    common::symlink(d.join("ext/log"), root.join("packages/log")).unwrap();
     let (_, err, code) = pun(
         &root,
         &["require", "-p", "ext/log", "acme/core", "--no-install"],

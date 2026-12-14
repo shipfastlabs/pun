@@ -96,7 +96,7 @@ fn laravel_defaults_without_a_terminal() {
 fn a_dangling_pun_toml_link_is_not_followed() {
     let d = plain("dangling");
     let outside = common::scratch("init", "outside").join("made.toml");
-    std::os::unix::fs::symlink(&outside, d.join("pun.toml")).unwrap();
+    common::symlink(&outside, d.join("pun.toml")).unwrap();
     let (out, err, code) = pun_with(&d, &["init"], ENV);
     assert_eq!(
         (out.as_str(), err.as_str(), code),

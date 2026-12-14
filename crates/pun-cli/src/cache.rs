@@ -224,20 +224,19 @@ impl Cache {
 /// An exclusive lock on `<file>.lock` (created owner-only), held while the guard lives; none when it can't be taken,
 /// which only brings back the race the lock is for.
 fn lock(file: &Path) -> Option<std::fs::File> {
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
     let dir = file.parent()?;
-    std::fs::DirBuilder::new()
+    crate::fs_compat::private_dirs()
         .recursive(true)
-        .mode(0o700)
         .create(dir)
         .ok()?;
     let mut name = file.as_os_str().to_owned();
     name.push(".lock");
-    let lock = (std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false))
-    .mode(0o600)
+    let lock = crate::fs_compat::private(
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false),
+    )
     .open(PathBuf::from(name))
     .ok()?;
     lock.lock().ok()?;
@@ -248,11 +247,9 @@ fn lock(file: &Path) -> Option<std::fs::File> {
 /// keep from other accounts.
 fn write(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    use std::os::unix::fs::DirBuilderExt;
     let dir = file.parent().unwrap_or(Path::new("."));
-    std::fs::DirBuilder::new()
+    crate::fs_compat::private_dirs()
         .recursive(true)
-        .mode(0o700)
         .create(dir)?;
     let (tmp, mut out) = crate::run::private_sibling(file)?;
     (out.write_all(bytes))
@@ -591,6 +588,7 @@ mod tests {
 
     /// The cache holds diffs and fixed source, so it is owner-only under a umask that lets others read (022): a new
     /// cache, its new directory, and a save over a cache another version left readable.
+    #[cfg(unix)]
     #[test]
     fn the_cache_is_owner_only() {
         use std::os::unix::fs::PermissionsExt;

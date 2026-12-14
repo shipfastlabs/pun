@@ -4,7 +4,6 @@ use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 use std::hash::{BuildHasher, Hasher};
 use std::io::Read;
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Component, Path};
 use std::process::Command;
 
@@ -77,7 +76,8 @@ pub(crate) fn run(a: &SelfUpdateArgs) -> Result<Exit> {
     std::fs::write(&staged, &binary)
         .with_context(|| format!("can't write to {}", dir.display()))?;
     let result = (|| {
-        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))?;
+        #[cfg(unix)]
+        std::fs::set_permissions(&staged, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
         let out = Command::new(&staged)
             .arg("--version")
             .output()
@@ -235,7 +235,7 @@ fn attestation(bytes: &[u8], archive: &str, tag: &str) -> Result<()> {
         .build_hasher()
         .finish();
     let dir = std::env::temp_dir().join(format!("pun-{}-{random:016x}", std::process::id()));
-    std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
+    crate::fs_compat::private_dirs().create(&dir)?;
     let file = dir.join(archive);
     if let Err(e) = std::fs::write(&file, bytes) {
         let _ = std::fs::remove_dir_all(&dir);

@@ -831,63 +831,70 @@ fn error_boxes_like_pint() {
         h.code == Some(0) && h.stdout.starts_with("Fix code style\n"),
         "{h:?}"
     );
-    let outside = scratch("out", "perm").join("Fix.php");
-    for (mode, before, args) in [
-        (0o000, &[][..], &["--test"][..]),
-        (0o444, &[], &[]),
-        (0o444, &["-v"], &[]),
-    ] {
-        fn json<'a>(cmd: &[&'a str]) -> Vec<&'a str> {
-            [cmd, &["--format=json"]].concat()
-        }
-        let pair = |cmd: &[&str]| {
-            reset(&cx.dir, &t);
-            if cmd[0] == PUN[0] {
-                migrate(&cx.dir);
+    // An unreadable and a read-only file outside the project: Unix modes.
+    #[cfg(unix)]
+    {
+        let outside = scratch("out", "perm").join("Fix.php");
+        for (mode, before, args) in [
+            (0o000, &[][..], &["--test"][..]),
+            (0o444, &[], &[]),
+            (0o444, &["-v"], &[]),
+        ] {
+            fn json<'a>(cmd: &[&'a str]) -> Vec<&'a str> {
+                [cmd, &["--format=json"]].concat()
             }
-            std::fs::write(&outside, "<?php\n$a = array( 1,2 );\n").unwrap();
-            std::fs::set_permissions(&outside, std::os::unix::fs::PermissionsExt::from_mode(mode))
+            let pair = |cmd: &[&str]| {
+                reset(&cx.dir, &t);
+                if cmd[0] == PUN[0] {
+                    migrate(&cx.dir);
+                }
+                std::fs::write(&outside, "<?php\n$a = array( 1,2 );\n").unwrap();
+                std::fs::set_permissions(
+                    &outside,
+                    std::os::unix::fs::PermissionsExt::from_mode(mode),
+                )
                 .unwrap();
-            let r = run(
-                &[cmd, before, &[outside.to_str().unwrap()], args].concat(),
-                &cx.dir,
-                PLAIN,
+                let r = run(
+                    &[cmd, before, &[outside.to_str().unwrap()], args].concat(),
+                    &cx.dir,
+                    PLAIN,
+                );
+                std::fs::set_permissions(
+                    &outside,
+                    std::os::unix::fs::PermissionsExt::from_mode(0o644),
+                )
+                .unwrap();
+                r
+            };
+            let mut want = pair(&[&which("php"), cx.oracle.to_str().unwrap()]);
+            want.stdout = normalise_trace(&want.stdout, &cx.oracle);
+            assert!(
+                want.stdout.contains("\nIn ") && want.code == Some(1),
+                "{want:?}"
             );
-            std::fs::set_permissions(
-                &outside,
-                std::os::unix::fs::PermissionsExt::from_mode(0o644),
-            )
-            .unwrap();
-            r
-        };
-        let mut want = pair(&[&which("php"), cx.oracle.to_str().unwrap()]);
-        want.stdout = normalise_trace(&want.stdout, &cx.oracle);
-        assert!(
-            want.stdout.contains("\nIn ") && want.code == Some(1),
-            "{want:?}"
-        );
-        let got = pair(&PUN);
-        let mut want_box = pair(&json(&[&which("php"), cx.oracle.to_str().unwrap()]));
-        want_box.stdout = normalise_trace(&want_box.stdout, &cx.oracle);
-        let got_box = pair(&json(&PUN));
-        assert_eq!(
-            (got_box.stdout, got_box.code),
-            (want_box.stdout, Some(2)),
-            "mode {mode:o}"
-        );
-        let message = match mode {
-            0o444 => format!(
-                "Cannot write to file \"{}\" as it is not writable.",
-                outside.display()
-            ),
-            _ => format!("Failed to read content from \"{}\".", outside.display()),
-        };
-        assert!(want.stdout.contains(&message[..40]), "{}", want.stdout);
-        assert_eq!(
-            (got.stdout.as_str(), got.stderr, got.code, got.files),
-            ("", format!("✖ {message}\n"), Some(2), want.files),
-            "mode {mode:o}"
-        );
+            let got = pair(&PUN);
+            let mut want_box = pair(&json(&[&which("php"), cx.oracle.to_str().unwrap()]));
+            want_box.stdout = normalise_trace(&want_box.stdout, &cx.oracle);
+            let got_box = pair(&json(&PUN));
+            assert_eq!(
+                (got_box.stdout, got_box.code),
+                (want_box.stdout, Some(2)),
+                "mode {mode:o}"
+            );
+            let message = match mode {
+                0o444 => format!(
+                    "Cannot write to file \"{}\" as it is not writable.",
+                    outside.display()
+                ),
+                _ => format!("Failed to read content from \"{}\".", outside.display()),
+            };
+            assert!(want.stdout.contains(&message[..40]), "{}", want.stdout);
+            assert_eq!(
+                (got.stdout.as_str(), got.stderr, got.code, got.files),
+                ("", format!("✖ {message}\n"), Some(2), want.files),
+                "mode {mode:o}"
+            );
+        }
     }
 }
 
@@ -1035,7 +1042,7 @@ fn prettier_preflight_like_pint() {
     cx.same_abort(&old, &["--test", "--format=json"], PLAIN, "");
     let bin = scratch("out", "nonode");
     for b in ["php", "sh"] {
-        std::os::unix::fs::symlink(which(b), bin.join(b)).unwrap();
+        common::symlink(which(b), bin.join(b)).unwrap();
     }
     let no_node = Opts {
         path: Some(bin.to_str().unwrap()),

@@ -605,7 +605,7 @@ fn file_names_like_trait_labels_show_their_own_source() {
             ("secret.txt", "line one\nline two\nTOP SECRET\n"),
         ],
     );
-    std::os::unix::fs::symlink(d.join("secret.txt"), d.join("src/s")).unwrap();
+    common::symlink(d.join("secret.txt"), d.join("src/s")).unwrap();
     let (out, _, code) = pun(&d, &["--color=never"], &[]);
     assert_eq!(code, Some(1));
     assert!(!out.contains("SECRET"), "{out}");
@@ -704,7 +704,6 @@ fn generate_baseline_to_a_named_file() {
 
 #[test]
 fn run_errors_exit_2() {
-    use std::os::unix::fs::PermissionsExt;
     let d = sample("bad-config", CLEAN);
     std::fs::write(d.join("pun.toml"), "[analyse]\nnope = 1\n").unwrap();
     let (out, err, code) = pun(&d, &[], &[]);
@@ -777,12 +776,17 @@ fn run_errors_exit_2() {
     ] {
         assert!(err.contains(&line), "{err}");
     }
-    let d = sample("unreadable", CLEAN);
-    let file = d.join("src/a.php");
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
-    if std::fs::read(&file).is_err() {
-        let (out, _, code) = pun(&d, &[], &[]);
-        assert_eq!((out.as_str(), code), ("", Some(2)));
+    // An unreadable file: a Unix mode.
+    #[cfg(unix)]
+    {
+        let d = sample("unreadable", CLEAN);
+        let file = d.join("src/a.php");
+        std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o000))
+            .unwrap();
+        if std::fs::read(&file).is_err() {
+            let (out, _, code) = pun(&d, &[], &[]);
+            assert_eq!((out.as_str(), code), ("", Some(2)));
+        }
     }
 }
 

@@ -41,7 +41,7 @@ fn reset(dir: &Path, files: &[(&str, &str)]) {
     }
     write_files(dir, files);
     if dir.join("app/Fix.php").exists() {
-        std::os::unix::fs::symlink("Fix.php", dir.join("app/Link.php")).unwrap();
+        common::symlink("Fix.php", dir.join("app/Link.php")).unwrap();
     }
 }
 
@@ -265,43 +265,47 @@ fn matches_pint() {
         &[],
         r#"The "nodir" directory does not exist."#,
     );
-    let env: &[(&str, &str)] = &[];
-    for (mode, args) in [(0o444, &[][..]), (0o000, &["--test"])] {
-        let locked = || {
-            reset(&dir, &tree);
-            std::fs::set_permissions(
-                dir.join("app/Fix.php"),
-                std::os::unix::fs::PermissionsExt::from_mode(mode),
-            )
-            .unwrap();
-        };
-        locked();
-        let (want, _) = cx.pint(&dir, args, env, b"");
-        locked();
-        let (got, err) = pun_format(&dir, args, env, b"");
-        let fix = dir.join("app/Fix.php");
-        let message = match mode {
-            0o444 => format!(
-                r#"Cannot write to file "{}" as it is not writable."#,
-                fix.display()
-            ),
-            _ => format!(r#"Failed to read content from "{}"."#, fix.display()),
-        };
-        // Pint fails on the locked file whether or not it printed progress for another file first, and its box may
-        // wrap the path, so only the text before the path is checked.
-        let reason = message.split('"').next().unwrap();
-        assert!(want.stdout.contains(reason), "{}", want.stdout);
-        assert_eq!(want.code, Some(1));
-        assert_eq!(
-            (got.stdout, err, got.code),
-            (String::new(), format!("x {message}\n"), Some(2))
-        );
+    // A read-only and an unreadable file: Unix modes.
+    #[cfg(unix)]
+    {
+        let env: &[(&str, &str)] = &[];
+        for (mode, args) in [(0o444, &[][..]), (0o000, &["--test"])] {
+            let locked = || {
+                reset(&dir, &tree);
+                std::fs::set_permissions(
+                    dir.join("app/Fix.php"),
+                    std::os::unix::fs::PermissionsExt::from_mode(mode),
+                )
+                .unwrap();
+            };
+            locked();
+            let (want, _) = cx.pint(&dir, args, env, b"");
+            locked();
+            let (got, err) = pun_format(&dir, args, env, b"");
+            let fix = dir.join("app/Fix.php");
+            let message = match mode {
+                0o444 => format!(
+                    r#"Cannot write to file "{}" as it is not writable."#,
+                    fix.display()
+                ),
+                _ => format!(r#"Failed to read content from "{}"."#, fix.display()),
+            };
+            // Pint fails on the locked file whether or not it printed progress for another file first, and its box may
+            // wrap the path, so only the text before the path is checked.
+            let reason = message.split('"').next().unwrap();
+            assert!(want.stdout.contains(reason), "{}", want.stdout);
+            assert_eq!(want.code, Some(1));
+            assert_eq!(
+                (got.stdout, err, got.code),
+                (String::new(), format!("x {message}\n"), Some(2))
+            );
+        }
+        std::fs::set_permissions(
+            dir.join("app/Fix.php"),
+            std::os::unix::fs::PermissionsExt::from_mode(0o644),
+        )
+        .unwrap();
     }
-    std::fs::set_permissions(
-        dir.join("app/Fix.php"),
-        std::os::unix::fs::PermissionsExt::from_mode(0o644),
-    )
-    .unwrap();
 
     let git = |args: &[&str]| {
         let ok = Command::new("git")
@@ -364,7 +368,7 @@ fn blade_like_pint() {
         let mut runs = vec![];
         for pint in [true, false] {
             reset(&dir, &tree);
-            std::os::unix::fs::symlink(&modules, dir.join("node_modules")).unwrap();
+            common::symlink(&modules, dir.join("node_modules")).unwrap();
             runs.push(if pint {
                 run(
                     Path::new("php"),
@@ -465,7 +469,7 @@ fn generated_files_are_not_written_through_a_link_out_of_the_project() {
     );
     std::fs::write(outside.join("keep"), "keep\n").unwrap();
     for name in ["pun.xml", "pun-baseline.toml"] {
-        std::os::unix::fs::symlink(outside.join("keep"), dir.join(name)).unwrap();
+        common::symlink(outside.join("keep"), dir.join(name)).unwrap();
     }
     let report = ["--output-to-file=pun.xml", "--output-format=checkstyle"];
     let (out, err, code) = pun(&dir, &[&["format", "--test"][..], &report].concat());
@@ -594,16 +598,20 @@ fn list_files() {
     );
     assert_eq!(pun(&dir, &["format", "--list-files"]).2, Some(2));
     // `-0` keeps a name that isn't UTF-8 byte for byte, so `xargs -0` gets the file and not a lookalike.
-    let latin1 =
-        <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"tests/caf\xe9.php");
-    std::fs::write(dir.join(latin1), "<?php\n").unwrap();
-    let out = common::clean_env(&mut Command::new(PUN), &["PATH"])
-        .args(["list-files", "-0", "tests"])
-        .current_dir(&dir)
-        .env("PUN_AGENT", "0")
-        .output()
-        .unwrap();
-    assert_eq!(out.stdout, b"tests/T.php\0tests/caf\xe9.php\0");
+    // Only Unix file names can be bytes that aren't UTF-8.
+    #[cfg(unix)]
+    {
+        let latin1 =
+            <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"tests/caf\xe9.php");
+        std::fs::write(dir.join(latin1), "<?php\n").unwrap();
+        let out = common::clean_env(&mut Command::new(PUN), &["PATH"])
+            .args(["list-files", "-0", "tests"])
+            .current_dir(&dir)
+            .env("PUN_AGENT", "0")
+            .output()
+            .unwrap();
+        assert_eq!(out.stdout, b"tests/T.php\0tests/caf\xe9.php\0");
+    }
 }
 
 #[test]

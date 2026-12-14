@@ -197,7 +197,7 @@ fn a_result_follows_a_linked_package() {
         ],
     );
     std::fs::create_dir_all(d.join("vendor/acme")).unwrap();
-    std::os::unix::fs::symlink("../../packages/base", d.join("vendor/acme/base")).unwrap();
+    common::symlink("../../packages/base", d.join("vendor/acme/base")).unwrap();
     assert_eq!(code(&d, &["lint"]), Some(0));
     assert_eq!(code(&d, &["lint"]), Some(0));
     std::fs::write(d.join("packages/base/src/Base.php"), base("protected")).unwrap();

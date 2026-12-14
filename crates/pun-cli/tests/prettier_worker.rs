@@ -55,7 +55,7 @@ fn project(name: &str) -> Option<std::path::PathBuf> {
             ),
         ],
     );
-    std::os::unix::fs::symlink(modules, dir.join("node_modules")).unwrap();
+    common::symlink(modules, dir.join("node_modules")).unwrap();
     Some(dir)
 }
 
