@@ -216,13 +216,17 @@ fn main() -> Result<ExitCode> {
 /// A new directory under `parent` that only this user can open. Creating it fails if the name exists, so it is never a
 /// directory another user sharing the temporary directory made and filled with links.
 fn private_dir(parent: &Path) -> Result<PathBuf> {
-    use std::os::unix::fs::DirBuilderExt;
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .subsec_nanos();
     let dir = parent.join(format!("pun-harness-{}-{nanos}", std::process::id()));
-    (fs::DirBuilder::new().mode(0o700).create(&dir))
-        .with_context(|| format!("creating {}", dir.display()))?;
+    #[cfg(unix)]
+    let created =
+        std::os::unix::fs::DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700).create(&dir);
+    // Elsewhere the directory inherits the parent's access control list.
+    #[cfg(not(unix))]
+    let created = fs::create_dir(&dir);
+    created.with_context(|| format!("creating {}", dir.display()))?;
     Ok(dir)
 }
 
@@ -270,6 +274,24 @@ fn single_fixer_config(root: &Path, src: &Path, name: &str) -> Result<String> {
     Ok(serde_json::to_string_pretty(&cfg)?)
 }
 
+/// A symbolic link at `link` to `target`. Windows has separate links for files and directories, so a
+/// link to a directory (resolved from the link's parent) is made as one.
+fn symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    return std::os::unix::fs::symlink(target, link);
+    #[cfg(windows)]
+    {
+        let resolved = link
+            .parent()
+            .map_or_else(|| target.to_path_buf(), |dir| dir.join(target));
+        if resolved.is_dir() {
+            std::os::windows::fs::symlink_dir(target, link)
+        } else {
+            std::os::windows::fs::symlink_file(target, link)
+        }
+    }
+}
+
 fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
@@ -281,11 +303,11 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
         }
         let ty = entry.file_type()?;
         if name == "node_modules" {
-            std::os::unix::fs::symlink(&from, &to)?;
+            symlink(&from, &to)?;
         } else if ty.is_dir() {
             copy_tree(&from, &to)?;
         } else if ty.is_symlink() {
-            std::os::unix::fs::symlink(fs::read_link(&from)?, &to)?;
+            symlink(&fs::read_link(&from)?, &to)?;
         } else {
             fs::copy(&from, &to)?;
         }
