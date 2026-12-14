@@ -619,7 +619,6 @@ fn compare(
 /// Whether the first file found below `dir` has another hardlink: the store links every file of a package the same
 /// way. A symlinked `dir` (a path repository's) is not a store's.
 fn hardlinked(dir: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
     if !std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
         return false;
     }
@@ -629,7 +628,9 @@ fn hardlinked(dir: &Path) -> bool {
     let mut dirs = vec![];
     for e in entries.flatten() {
         match e.file_type() {
-            Ok(t) if t.is_file() => return e.metadata().is_ok_and(|m| m.nlink() > 1),
+            Ok(t) if t.is_file() => {
+                return e.metadata().is_ok_and(|m| crate::fs_compat::hardlinked(&m));
+            }
             Ok(t) if t.is_dir() => dirs.push(e.path()),
             _ => {}
         }

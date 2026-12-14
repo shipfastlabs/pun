@@ -722,7 +722,6 @@ fn untar(bytes: &[u8], dir: &Path, used: &AtomicU64) -> Result<Vec<PathBuf>> {
 /// Unpacks a zip into `dir`; the symlinks it made.
 fn unzip(bytes: &[u8], dir: &Path, used: &AtomicU64) -> Result<Vec<PathBuf>> {
     use rayon::prelude::*;
-    use std::os::unix::fs::PermissionsExt;
     let archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
     if archive.len() > MAX_ENTRIES {
         bail!("the archive holds more than {MAX_ENTRIES} entries");
@@ -763,10 +762,7 @@ fn unzip(bytes: &[u8], dir: &Path, used: &AtomicU64) -> Result<Vec<PathBuf>> {
                 &mut out,
             )?;
             if let Some(mode) = mode.filter(|m| m & 0o111 != 0) {
-                std::fs::set_permissions(
-                    &path,
-                    std::fs::Permissions::from_mode((mode & 0o777) | 0o600),
-                )?;
+                crate::fs_compat::set_mode(&path, (mode & 0o777) | 0o600)?;
             }
             Ok(())
         },
@@ -777,7 +773,7 @@ fn unzip(bytes: &[u8], dir: &Path, used: &AtomicU64) -> Result<Vec<PathBuf>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner))
     .into_iter()
     .filter(|(path, target)| {
-        !target.starts_with('/') && std::os::unix::fs::symlink(target, path).is_ok()
+        !target.starts_with('/') && crate::fs_compat::symlink(target, path).is_ok()
     })
     .map(|(path, _)| path)
     .collect())
@@ -801,7 +797,7 @@ pub fn link_path(url: &str, base: &Path, target: &Path, mirror: bool) -> Result<
     let parent = std::fs::canonicalize(target.parent().unwrap_or(target))?;
     let relative =
         crate::paths::shortest(&parent.to_string_lossy(), &source.to_string_lossy(), true);
-    std::os::unix::fs::symlink(format!("{}/", relative.trim_end_matches('/')), target)?;
+    crate::fs_compat::symlink(format!("{}/", relative.trim_end_matches('/')), target)?;
     Ok(())
 }
 
@@ -830,7 +826,7 @@ fn copy_tree(root: &Path, from: &Path, to: &Path) -> std::io::Result<()> {
         let kind = e.file_type()?;
         if kind.is_symlink() {
             if std::fs::canonicalize(&src).is_ok_and(|real| real.starts_with(root)) {
-                std::os::unix::fs::symlink(std::fs::read_link(&src)?, &dst)?;
+                crate::fs_compat::symlink(std::fs::read_link(&src)?, &dst)?;
             }
         } else if kind.is_dir() {
             copy_tree(root, &src, &dst)?;
@@ -854,6 +850,7 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::io::Write;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
@@ -969,7 +966,7 @@ mod tests {
             d.join(format!("composer.lock.{pid}-0.tmp")),
         ];
         for link in &planted {
-            std::os::unix::fs::symlink(&sentinel, link).unwrap();
+            crate::fs_compat::symlink(&sentinel, link).unwrap();
         }
         store(&path, b"new").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
@@ -1076,6 +1073,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     fn serve(
         body: &'static [u8],
         requests: usize,
@@ -1124,6 +1122,8 @@ mod tests {
         json!({"name": "Acme/Lib", "dist": {"type": "zip", "url": url, "reference": "", "shasum": shasum}}).as_object().unwrap().clone()
     }
 
+    // A read-only directory refuses writes only on Unix.
+    #[cfg(unix)]
     #[test]
     #[expect(
         clippy::too_many_lines,
@@ -1328,6 +1328,7 @@ mod tests {
         std::fs::remove_dir_all(&home).unwrap();
     }
 
+    #[cfg(unix)]
     fn zip_archive() -> Vec<u8> {
         use zip::write::SimpleFileOptions;
         let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
@@ -1348,6 +1349,8 @@ mod tests {
         w.finish().unwrap().into_inner()
     }
 
+    // Unix modes and link targets.
+    #[cfg(unix)]
     #[test]
     fn unpack_unwraps_and_stays_inside() {
         let dir = scratch("unpack");
@@ -1452,8 +1455,8 @@ mod tests {
         std::fs::create_dir_all(package_dir.join(".git")).unwrap();
         std::fs::create_dir_all(package_dir.join("src")).unwrap();
         std::fs::write(package_dir.join("src/A.php"), "a").unwrap();
-        std::os::unix::fs::symlink("src/A.php", package_dir.join("in")).unwrap();
-        std::os::unix::fs::symlink("../../vendor", package_dir.join("out")).unwrap();
+        crate::fs_compat::symlink("src/A.php", package_dir.join("in")).unwrap();
+        crate::fs_compat::symlink("../../vendor", package_dir.join("out")).unwrap();
         link_path("packages/x", &dir, &link, true).unwrap();
         assert!(std::fs::symlink_metadata(&link).unwrap().is_dir());
         std::fs::write(package_dir.join("src/A.php"), "changed").unwrap();

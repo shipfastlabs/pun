@@ -465,6 +465,8 @@ mod tests {
 
     /// The cached probe is reused until one of its inputs changes, and a directory PHP is told to scan for ini files
     /// that doesn't exist yet is an input too: creating it re-probes.
+    // Its stand-in PHP is an sh script.
+    #[cfg(unix)]
     #[test]
     fn the_probe_is_cached_until_an_input_changes() {
         use std::os::unix::fs::PermissionsExt;

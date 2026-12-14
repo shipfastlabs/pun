@@ -5,10 +5,27 @@ use pun_packages::lock::Lock;
 use pun_packages::lock::LockedPackage;
 use pun_packages::version::IgnorePlatform;
 use serde_json::{Map, Value};
+#[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+
+/// A link at `link` to `target`: Windows links files and directories differently.
+fn symlink(target: &Path, link: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    if link
+        .parent()
+        .map_or(target.to_path_buf(), |dir| dir.join(target))
+        .is_dir()
+    {
+        std::os::windows::fs::symlink_dir(target, link).unwrap();
+    } else {
+        std::os::windows::fs::symlink_file(target, link).unwrap();
+    }
+}
 
 fn copy(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
@@ -17,7 +34,7 @@ fn copy(from: &Path, to: &Path) {
         let target = to.join(entry.file_name());
         let kind = entry.file_type().unwrap();
         if kind.is_symlink() {
-            std::os::unix::fs::symlink(std::fs::read_link(entry.path()).unwrap(), &target).unwrap();
+            symlink(&std::fs::read_link(entry.path()).unwrap(), &target);
         } else if kind.is_dir() {
             copy(&entry.path(), &target);
         } else {
@@ -65,6 +82,7 @@ fn run(dir: &Path, lock: &Lock, o: &Options) -> Report {
 
 /// Composer's classmap walks directories in read order, so the ambiguous-class warnings and the alternatives after
 /// the first file come in whatever order the filesystem returns them.
+#[cfg(unix)]
 fn unordered(warning: &str) -> String {
     let Some((head, rest)) = warning.split_once("\" and ") else {
         return warning.to_string();
@@ -118,6 +136,8 @@ fn same_as_composer(dir: &Path, expected: &str) {
     );
 }
 
+// Composer's file modes.
+#[cfg(unix)]
 #[test]
 fn install_matches_composer() {
     let tmp = std::env::temp_dir().join(format!("pun-install-test-{}", std::process::id()));
@@ -179,6 +199,8 @@ fn install_matches_composer() {
     std::fs::remove_dir_all(&tmp).unwrap();
 }
 
+// Unix modes.
+#[cfg(unix)]
 #[test]
 fn autoloader_and_bin_corner_cases_match_composer() {
     let tmp = std::env::temp_dir().join(format!("pun-install-edge-{}", std::process::id()));
@@ -870,6 +892,8 @@ fn dump_autoload_matches_composer() {
 /// A dist archive is extracted once into the store: a second project (here, the same one after `vendor/` is
 /// deleted and the download cache emptied) is linked from it, and the classes scanned under it are read back from the
 /// class cache instead of the files.
+// Unix link counts.
+#[cfg(unix)]
 #[test]
 fn packages_come_from_the_store_and_their_classes_from_the_class_cache() {
     use std::io::Write;
@@ -1072,6 +1096,8 @@ fn kept_package_classes_follow_root_and_package_changes() {
 /// A package the update replaces or drops is gone from `vendor/`, and fully deleted, by the time anything could look:
 /// a `pre-autoload-dump` script, or else `post-autoload-dump`; and a directory that can't be deleted still fails the
 /// install, as it does when it is deleted in place.
+// A read-only directory refuses writes only on Unix.
+#[cfg(unix)]
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -1216,6 +1242,8 @@ fn replaced_packages_are_deleted_before_the_events() {
 
 /// A symlink planted in vendor/ never takes a write or a removal outside it: a stale package below a linked
 /// directory is refused, and a link in place of a generated file or a bin proxy is replaced, not written through.
+// Unix modes.
+#[cfg(unix)]
 #[test]
 fn vendor_symlinks_do_not_redirect_writes_or_removals() {
     let tmp = std::env::temp_dir().join(format!("pun-install-confined-{}", std::process::id()));
