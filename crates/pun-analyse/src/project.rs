@@ -89,6 +89,9 @@ pub struct Project {
     /// only some of the configured paths are analysed: ScopeConfigurationResolver::areFullPathsAnalysed).
     pub type_coverage: Option<crate::TypeCoverage>,
     pub type_aliases: Vec<(String, String)>,
+    /// PHPStan's `additionalConstructors`: `Class::method` entries, the methods that ConstructorsHelper also takes as
+    /// constructors of the classes that declare them.
+    pub additional_constructors: Vec<String>,
     pub stubs: Vec<PathBuf>,
     pub reported: Option<Reported>,
     /// The identifiers an enabled extension's config entries give its errors (disallowed-calls' `errorIdentifier`):
@@ -620,6 +623,10 @@ impl Project {
                         .collect()
                 })
                 .unwrap_or_default(),
+            additional_constructors: strings(params, "additionalConstructors")
+                .into_iter()
+                .map(str::to_string)
+                .collect(),
             stubs: strings(params, "stubFiles")
                 .into_iter()
                 .map(PathBuf::from)
@@ -727,6 +734,7 @@ impl Project {
             mockery: None,
             type_coverage: None,
             type_aliases: Vec::new(),
+            additional_constructors: Vec::new(),
             stubs: Vec::new(),
             reported: None,
             extension_identifiers: std::collections::HashSet::new(),

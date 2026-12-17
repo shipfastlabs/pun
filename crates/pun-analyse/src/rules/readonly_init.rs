@@ -1187,7 +1187,10 @@ pub(super) fn class<'arena>(
         offsets: nodes.iter().map(|n| (n.name.clone(), n.offsets)).collect(),
         methods,
     };
-    let errors = uninitialized(&ctx, nodes, constructor, &display);
+    let additional = (c.codebase.get_class_like(k.name.as_bytes()))
+        .map(|k| c.additional_constructors_of(k))
+        .unwrap_or_default();
+    let errors = uninitialized(&ctx, nodes, constructor, additional, &display);
     drop(ctx);
     for (identifier, message, line, file) in errors {
         c.report_line(line, identifier, message, file);
@@ -1227,6 +1230,7 @@ fn uninitialized(
     ctx: &Ctx,
     nodes: Vec<PropertyNode>,
     constructor: Option<String>,
+    additional_constructors: Vec<String>,
     display: &str,
 ) -> Vec<Reported> {
     let mut original: HashMap<String, PropertyNode> = HashMap::new();
@@ -1268,20 +1272,26 @@ fn uninitialized(
     };
     let mut premature: Vec<(String, i64, usize)> = Vec::new();
     let mut additional: Vec<(String, i64)> = Vec::new();
-    let remaining = match constructor {
-        None => uninit,
-        Some(constructor) => {
-            let constructors = vec![constructor.clone()];
-            let in_constructor: Vec<String> = {
-                let left = collect(&constructors, uninit.clone());
-                uninit
-                    .iter()
-                    .filter(|p| !left.contains(p))
-                    .cloned()
-                    .collect()
+    let constructors: Vec<String> = (constructor.iter().cloned())
+        .chain(additional_constructors)
+        .collect();
+    let remaining = match &constructors[..] {
+        [] => uninit,
+        _ => {
+            let in_constructor: Vec<String> = match &constructor {
+                Some(constructor) => {
+                    let left = collect(std::slice::from_ref(constructor), uninit.clone());
+                    uninit
+                        .iter()
+                        .filter(|p| !left.contains(p))
+                        .cloned()
+                        .collect()
+                }
+                None => Vec::new(),
             };
-            let mut map: HashMap<String, State> = HashMap::new();
-            map.insert(constructor, initial.clone());
+            let mut map: HashMap<String, State> = (constructors.iter())
+                .map(|constructor| (constructor.clone(), initial.clone()))
+                .collect();
             let mut methods = constructors.clone();
             loop {
                 let (before_map, before_methods) = (map.clone(), methods.clone());
@@ -1336,6 +1346,10 @@ fn uninitialized(
                                 additional.push((usage.property.clone(), usage.line));
                             }
                         }
+                        // An additional constructor reads what the constructor has initialized.
+                        None if !function.eq_ignore_ascii_case("__construct")
+                            && in_constructor.contains(&usage.property)
+                            && constructors.contains(function) => {}
                         None => {
                             let mut has = known.or(usage.state);
                             if has != Tri::Yes

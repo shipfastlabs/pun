@@ -268,8 +268,10 @@ fn ignore(root: &Path, i: &crate::Ignore) -> Array {
     e
 }
 
-/// The parameters (Larastan's) that take a list of strings; every other one a rule option sets is a bool.
-const LIST_PARAMETERS: [&str; 7] = [
+/// The parameters that take a list of strings (PHPStan's `additionalConstructors` and Larastan's); every other one a
+/// rule option sets is a bool.
+const LIST_PARAMETERS: [&str; 8] = [
+    "additionalConstructors",
     "configDirectories",
     "viewDirectories",
     "translationDirectories",

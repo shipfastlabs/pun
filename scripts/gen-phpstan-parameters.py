@@ -21,7 +21,6 @@ MAPPING = ROOT / "crates/pun-config/rules/mapping.toml"
 RUN_ONLY = re.compile(r"^(cache|tips|featureToggles)\.|^deprecationRulesInstalled$")
 # No Pun reader: Pun's analyser does not read these, so an option for one would do nothing.
 NO_READER = {
-    "additionalConstructors",
     "checkBenevolentUnionTypes",
     "checkDynamicProperties",
     "checkExplicitMixedMissingReturn",

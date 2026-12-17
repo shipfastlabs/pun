@@ -1,3 +1,4 @@
+mod additional_constructors;
 mod aggregate_iterators;
 mod allowed_constants;
 mod anonymous_subtypes;
