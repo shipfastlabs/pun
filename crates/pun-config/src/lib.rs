@@ -1,6 +1,7 @@
 pub mod composer;
 mod constraint;
 mod explain;
+mod extends;
 pub mod extensions;
 mod identifiers;
 pub mod manifest;
@@ -93,6 +94,8 @@ pub struct Config {
     /// `[extensions]` as written; an extension it leaves out is off.
     pub extension_switches: std::collections::BTreeMap<&'static str, extensions::Switch>,
     pub sources: Vec<PathBuf>,
+    /// The config file this run read (`pun.toml` or `--config`), never a file it extends.
+    pub config_file: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -180,10 +183,7 @@ pub fn rule_of(fixer: &str) -> Option<&'static str> {
 }
 
 pub fn fixer_of(command: &str, rule: &str) -> Option<&'static str> {
-    let id = match rule.strip_prefix(command).and_then(|r| r.strip_prefix('/')) {
-        Some(_) => rule.to_string(),
-        None => format!("{command}/{rule}"),
-    };
+    let id = format!("{command}/{}", schema::rule_name(command, rule));
     fixer_entries()
         .iter()
         .find(|(_, e)| e.get("pun").and_then(toml::Value::as_str) == Some(&id))
@@ -292,17 +292,17 @@ fn parse(
     text: &str,
     opts: &Options,
     composer: &Composer,
-    sources: Vec<PathBuf>,
+    mut sources: Vec<PathBuf>,
 ) -> Result<Config> {
     let mut table: toml::Table =
         toml::from_str(text).with_context(|| format!("invalid {}", path.display()))?;
-    if let Some(s) = manifest::SECTIONS.iter().find(|s| table.contains_key(**s)) {
-        bail!(
-            "{}: [{s}] belongs in composer.json: Pun reads the dependencies from composer.json and composer.lock, and pun.toml holds only Pun's own settings",
-            path.display()
-        );
-    }
+    manifest_sections(path, &table)?;
     table.remove("workspace");
+    let config_file = sources
+        .iter()
+        .any(|s| s == path)
+        .then(|| path.to_path_buf());
+    let table = extends::resolve(path, table, &mut sources)?;
     let toml: PunToml = table
         .try_into()
         .with_context(|| format!("invalid {}", path.display()))?;
@@ -392,7 +392,19 @@ fn parse(
         extensions: gates.extensions(),
         extension_switches: gates.switches,
         sources,
+        config_file,
     })
+}
+
+/// A composer.json section in a pun.toml is an error that names the file.
+fn manifest_sections(path: &Path, table: &toml::Table) -> Result<()> {
+    if let Some(s) = manifest::SECTIONS.iter().find(|s| table.contains_key(**s)) {
+        bail!(
+            "{}: [{s}] belongs in composer.json: Pun reads the dependencies from composer.json and composer.lock, and pun.toml holds only Pun's own settings",
+            path.display()
+        );
+    }
+    Ok(())
 }
 
 /// The rule a removed rule was merged into: `name` is an ID in a rule's `replaces` (`lint/arrays/prefer-array-append`),
@@ -586,9 +598,7 @@ fn check_composer(composer: &Composer, ignore_php_constraint: bool) -> Result<()
 
 impl Config {
     pub fn pun_toml(&self) -> Option<&Path> {
-        (self.sources.iter())
-            .find(|s| s.extension().is_some_and(|e| e == "toml"))
-            .map(PathBuf::as_path)
+        self.config_file.as_deref()
     }
 
     pub fn php_version(&self) -> PhpVersion {
