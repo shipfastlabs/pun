@@ -10,6 +10,7 @@ pub mod policy;
 pub mod pool;
 pub mod repos;
 pub mod solver;
+pub mod version_selector;
 
 use crate::Env;
 use crate::constraint::{self, AND, Constraint, OR, split};
@@ -181,8 +182,8 @@ pub fn resolve(
         .as_str()
         .unwrap_or("__root__")
         .to_ascii_lowercase();
-    let requires = links(manifest, "require");
-    let dev_requires = links(manifest, "require-dev");
+    let mut requires = links(manifest, "require");
+    let mut dev_requires = links(manifest, "require-dev");
     let minimum = stability_value(
         manifest
             .get("minimum-stability")
@@ -205,6 +206,12 @@ pub fn resolve(
     fixed_root.remove("require-dev");
     let root_packages = load(fixed_root, Origin::Root, &mut arena)?;
     let root = *root_packages.last().expect("the root package");
+    // `ArrayLoader::createLink`: a `self.version` constraint is the root's own version.
+    for (_, c) in requires.iter_mut().chain(dev_requires.iter_mut()) {
+        if c == "self.version" {
+            c.clone_from(&arena[root].pretty_version);
+        }
+    }
     let root_flags = flags.clone();
     flags.insert(root_name, arena[root].stability);
     let stabilities = Stabilities {
@@ -565,6 +572,12 @@ mod tests {
         assert_eq!(
             update(m, None, none).unwrap(),
             json!([[["a/a", "1.0.0-beta1"]], [], {}])
+        );
+        // `self.version` is the root's version: `1.0.0`, not the beta nor the branch.
+        let m = json!({"version": "1.0.0", "require-dev": {"a/a": "self.version"}, "repositories": versions()});
+        assert_eq!(
+            update(m, None, none).unwrap(),
+            json!([[], [["a/a", "1.0.0"]], {}])
         );
         let m = json!({"provide": {"ext-json": "8.5.12"}, "require": {"b/b": "*"}, "repositories": versions()});
         assert_eq!(

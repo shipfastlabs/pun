@@ -54,7 +54,7 @@ Every expectation comes from Composer's own output, never from Pun's:
 | The resolver | 158 of the 231 installer fixtures pass (102 compared on the whole lock) |
 | `pun update`, `require`, `remove` | Pinkary's lock matches; the other corpus projects not yet checked |
 | Read commands | `validate`, `config`, `licenses`, `check-platform-reqs`, `suggests`, `fund`, `show`/`info`, `outdated`, `depends`/`why`, `prohibits`/`why-not`, `audit`, `status` |
-| Write commands | `run-script`, `exec`, `reinstall`, `bump` |
+| Write commands | `run-script`, `exec`, `reinstall`, `bump`, `create-project` |
 
 These are the gaps, cheapest and most used first:
 
@@ -64,10 +64,11 @@ These are the gaps, cheapest and most used first:
 2. Plugins. The plugin host does not yet pass the package, installer, pool and download events. Also missing are
    custom install paths (composer/installers), plugin commands (`pest:dump-plugins`), the interactive allow-plugins
    prompt, and native ports of `phpstan/extension-installer` and `dealerdirect/phpcodesniffer-composer-installer`.
-3. Repositories. Pun lacks `vcs`, `git` and `artifact` repositories and the root `filter.summary-url`. `svn`, `hg`,
+3. Repositories. Pun lacks `vcs`, `git` and `artifact` repositories, Composer repositories in the v1 format
+   (packages inline, no `metadata-url`) and the root `filter.summary-url`. `svn`, `hg`,
    `fossil` and `perforce` are not planned.
 4. `--locked` and `--offline` are not built (§7.3).
-5. Pun has not built these commands: `init`, `create-project`, `global`, `search`, `clear-cache`, `diagnose`,
+5. Pun has not built these commands: `init`, `global`, `search`, `clear-cache`, `diagnose`,
    `browse`/`home`, `archive`, `about`, `completion`, `policy`, `repository`.
 6. Some commands are partial. Still missing are `show --all` and `--available`, the cooldown in `show --latest` and
    `outdated`, `status` for hg, fossil and svn checkouts, `reinstall` from source, and `"lock": false` in every

@@ -522,6 +522,8 @@ they come after Step 4.
 | Packages. Workspace follow-ups (plan/packages.md §7.1). Make the stale-lock check count the members' requirements, add `--workspace` to run-script, check, format, lint and analyse, and add the validate checks for diverging constraints. | todo |
 | Packages. Plugin parity (plan/packages.md §2.3, gap 2). Send the package, installer, pool and download events through the plugin host. Support custom installer paths (composer/installers), plugin commands and the allow-plugins prompt, and port the extension-installer and phpcodesniffer-composer-installer. | todo |
 | Packages. Cold install speed (plan/packages.md §3.4). Stream downloads into extraction, write each file once, make fewer link syscalls, and use HTTP/2. | todo |
+| Packages. Read Composer repositories in the v1 format (packages or `includes` inline, no `metadata-url`), which Composer reads and Pun refuses in `pun install`, `update` and `create-project`. `create-project --repository=<file>.json` with such a file is one case. | todo |
+| Packages. Check the root composer.json on load as Composer's `ValidatingArrayLoader` does: Composer exits 1 on, for example, `replace.Acme/Part is invalid, it should not contain uppercase characters`, where `pun install`, `update` and `create-project` accept the root. | todo |
 | Extensions (plan/extensions.md Migration). Step 5.4, node callbacks and `finish` in `AnalyseExtension`, is next. Then come step 6, the mapping fragments, together with step 7, the `crates/pun-ext-*` crates. | doing |
 | Later. LSP, `pun run` and `pun test`, and native Blade as the default. | after 1.0 |
 | Later. Analyse 7, the typing of Pest and PHPUnit (analyse.md §9). | after 1.0 |

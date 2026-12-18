@@ -22,6 +22,7 @@ mod composer_show;
 mod composer_status;
 mod composer_suggests;
 mod console;
+mod create_project;
 mod exec;
 mod extensions;
 pub mod finder;

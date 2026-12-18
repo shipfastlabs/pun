@@ -346,7 +346,7 @@ fn lock_enabled(manifest: &Map<String, Value>) -> Result<bool> {
 
 /// The environment variables Composer refuses before it runs a command: `COMPOSER_AUDIT_ABANDONED` must be one of
 /// `ListPolicyConfig::AUDITS` (`Config::get('audit')`, which install and update read).
-fn check_env(env: Env) -> Result<()> {
+pub(crate) fn check_env(env: Env) -> Result<()> {
     if let Some(v) = env("COMPOSER_AUDIT_ABANDONED")
         && !["ignore", "report", "fail"].contains(&v.as_str())
     {

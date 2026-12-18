@@ -1,0 +1,64 @@
+---
+title: pun composer create-project
+description: Create a new project from a package.
+sidebar:
+  label: create-project
+---
+
+Create a new project from a package and install its dependencies, as `composer create-project` does.
+
+## Usage
+
+```bash
+pun composer create-project [package] [directory] [version] [options]
+```
+
+```bash
+pun composer create-project laravel/laravel example-app
+pun composer create-project acme/skeleton app ^2.0 --no-dev
+```
+
+## Options
+
+| Option | Description |
+| --- | --- |
+| `[package] [directory] [version]` | The package (`vendor/name`, or `vendor/name:<version>`), the directory to create (default: the package's name without its vendor), and the version (default: the newest at the stability asked for). Without a package, the project in the current directory is installed. |
+| `-s`, `--stability=<stability>` | The least stable version to take, unless a version is given: `stable` (the default), `RC`, `beta`, `alpha` or `dev`. |
+| `--repository=<repository>` | Look the package up here instead of packagist.org: a JSON object such as `{"type": "path", "url": "../skeleton"}`, a Composer repository's URL, or a `.json` file listing packages. Repeatable. |
+| `--add-repository` | Also add the `--repository` repositories to the new `composer.json` under Composer's names (one that turns packagist.org off goes last), and drop its `composer.lock`. |
+| `--require=<package>[:<constraint>]` | Add the package to the new `composer.json`'s `require` (at `*` without a constraint), and drop its `composer.lock`. Repeatable. |
+| `--no-install` | Put the package's files in place, but don't install its dependencies. |
+| `--no-dev` | Leave out the dev dependencies. |
+| `--no-scripts` | Run none of the new project's scripts. |
+| `--no-plugins` | Skip the Composer plugins. |
+| `--no-secure-http` | Allow a plain-HTTP download of the package itself. |
+| `--ignore-platform-req=<req>`, `--ignore-platform-reqs` | Leave one, or every, platform requirement out of the checks. |
+| `--no-audit`, `--audit-format=<format>` | Skip the audit after the install, or choose its format: `table`, `plain`, `json` or `summary` (the default). |
+| `--no-blocking`, `--no-security-blocking`, `--no-cooldown` | Turn off every blocking policy, or only the cooldown's, for this run: for the version picked and the install. |
+| `--ask` | In a terminal, ask for the directory to create the project in. |
+| `--prefer-dist`, `--prefer-source`, `--prefer-install`, `--keep-vcs`, `--remove-vcs`, `--no-progress`, `--dev` | Taken, as in Composer. They change nothing here; `--prefer-install` takes `dist`, `source` or `auto`, and not next to `--prefer-dist` or `--prefer-source`. `--dev` prints Composer's deprecation warning. |
+
+It also takes the [options of every `pun composer` command](/docs/commands/composer#options).
+
+## What happens
+
+- Picks the package's version as Composer does: the newest that the version (or the stability) allows, from the first repository that has the package, passing over versions the global config's `policy.cooldown` withholds and versions whose own `php` and `ext-*` requirements the PHP you run doesn't meet, with a warning.
+- Puts the package's files in the new directory: a path repository's directory copied (another path dist linked, unless it says `symlink: false`), else its dist archive unpacked. The directory may exist, if it is empty.
+- With `--add-repository` and `--require`, writes the repositories and requirements into the new `composer.json` as Composer does, and removes the project's `composer.lock`, so the install resolves the dependencies again.
+- Then, in the new project, as `pun install` with its `--no-dev`, `--no-scripts`, `--no-plugins` and `--ignore-platform-req(s)`: the `post-root-package-install` scripts, the install (from the project's `composer.lock`, else after resolving the dependencies), and the `post-create-project-cmd` scripts, which run with `--no-install` too. `COMPOSER_ROOT_VERSION` is the version installed, as in Composer.
+- Before `post-create-project-cmd`, sets each `self.version` constraint in the new `composer.json` to the project's version, as Composer does.
+- Without a package, does the same in the current directory: its project installed, its scripts run and its `self.version` constraints set.
+- Reads `COMPOSER_NO_DEV`, `COMPOSER_NO_AUDIT`, `COMPOSER_NO_BLOCKING`, `COMPOSER_NO_SECURITY_BLOCKING` and `COMPOSER_IGNORE_PLATFORM_REQ(S)` as its options, as Composer does.
+
+## Limitations
+
+- `create-project` installs no package from its source (VCS) instead of its dist archive, as `pun install` doesn't.
+- A `.json` file that lists its packages inline (`packages`, `includes`: Composer's v1 repository format) exits 2, as Pun reads no v1 repository.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | The project was created. |
+| 2 | Another error. |
+| other | A failed script's exit code, as in Composer. |

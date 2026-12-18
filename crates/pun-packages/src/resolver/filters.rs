@@ -499,24 +499,29 @@ impl Filters {
                 }
             }
         }
-        if let Some(period) = self.cooldown
-            && !locked
-            && !base.is_dev()
-            && !(self.ignore_cooldown.iter()).any(|r| {
-                r.on_block
-                    && name_matches(&r.pattern, &base.name)
-                    && r.constraint.matches(&Constraint::exact(&base.version))
-            })
-        {
-            let data = base.data();
-            let date = ["published-time", "time"]
-                .iter()
-                .find_map(|k| data.get(*k).and_then(date));
-            if date.is_some_and(|d| d > now - period) {
-                return Some("cooldown".into());
-            }
+        if !locked && self.withheld(base, now).is_some() {
+            return Some("cooldown".into());
         }
         None
+    }
+
+    /// When `base` was released, while the cooldown policy withholds it at `now` (`VersionSelector`'s
+    /// `filterCooldownCandidates`): a release, not ignored, whose `published-time` (else `time`) is within the period.
+    pub fn withheld(&self, base: &Package, now: i64) -> Option<i64> {
+        let period = self.cooldown?;
+        let ignored = (self.ignore_cooldown.iter()).any(|r| {
+            r.on_block
+                && name_matches(&r.pattern, &base.name)
+                && r.constraint.matches(&Constraint::exact(&base.version))
+        });
+        if base.is_dev() || ignored {
+            return None;
+        }
+        let data = base.data();
+        let released = ["published-time", "time"]
+            .iter()
+            .find_map(|k| data.get(*k).and_then(date))?;
+        (released > now - period).then_some(released)
     }
 }
 

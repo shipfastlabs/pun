@@ -82,7 +82,7 @@ pub(crate) struct ResolveArgs {
     no_install: bool,
     /// Turn off the cooldown policy's blocking for this run.
     #[arg(long)]
-    no_cooldown: bool,
+    pub(crate) no_cooldown: bool,
     /// Skip the audit of the new lock (also `COMPOSER_NO_AUDIT=1`).
     #[arg(long)]
     no_audit: bool,

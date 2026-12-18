@@ -41,6 +41,7 @@ pun composer audit --locked
 | [`status`](/docs/commands/composer/status) | Lists the installed packages changed locally |
 | [`reinstall`](/docs/commands/composer/reinstall) | Removes packages and installs them again |
 | [`bump`](/docs/commands/composer/bump) | Raises composer.json's lower bounds to the locked versions |
+| [`create-project`](/docs/commands/composer/create-project) | Creates a new project from a package |
 
 `pun composer install`, `update`, `require`, `remove` and their aliases (`i`, `u`, `upgrade`, `r`, `rm`, `uninstall`) are the top-level commands [`pun install`](/docs/commands/install), [`pun update`](/docs/commands/update), [`pun require`](/docs/commands/require) and [`pun remove`](/docs/commands/remove).
 
@@ -68,5 +69,6 @@ Every command takes these, before or after its name:
 | --- | --- |
 | 0 | The command succeeded. |
 | 2 | Unknown command or script, or another error. |
+| other | `create-project`: a failed script's exit code, as in Composer. |
 
 Each command's page lists its other exit codes.

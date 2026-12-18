@@ -437,6 +437,13 @@ impl Config {
         &self.repositories
     }
 
+    /// The names `getRepositories` has, in its order.
+    pub fn repository_names(&self) -> Vec<String> {
+        (entries(&self.repositories).iter())
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     /// `process`: each `{$name}` replaced by that setting.
     fn process(&mut self, value: &Php, relative: bool) -> Result<Php> {
         let Php::Scalar(Value::String(text)) = value else {
@@ -738,4 +745,46 @@ fn intval(s: &str) -> i64 {
         return number.parse::<f64>().map_or(0, |f| f as i64);
     }
     number.parse().unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `getRepositories`' names after `merge` of the global config's `repositories` and then the project's
+    /// (expected values from Composer 2.11.2's own `Config`): a list's under their index, the next free one when
+    /// it's taken; `{"packagist.org": false}` and a Composer repository at packagist.org take that one away.
+    #[test]
+    fn repository_names_as_composer() {
+        let names = |sources: &[Value]| {
+            let mut config = Config::new(None, std::rc::Rc::new(|_: &str| None));
+            for repositories in sources {
+                config.merge(
+                    &Php::assoc(&json!({ "repositories": repositories })),
+                    "unknown",
+                );
+            }
+            config.repository_names()
+        };
+        assert_eq!(
+            names(&[
+                json!([{"packagist.org": false}]),
+                json!([{"type": "package", "package": []}, {"type": "path", "url": "x"}])
+            ]),
+            ["0", "1"]
+        );
+        assert_eq!(
+            names(&[
+                json!({"repo.example.com": {"type": "composer", "url": "https://repo.example.com"}})
+            ]),
+            ["repo.example.com", "packagist.org"]
+        );
+        assert_eq!(
+            names(&[
+                json!([{"type": "vcs", "url": "a"}]),
+                json!([{"type": "vcs", "url": "b"}, false])
+            ]),
+            ["1", "0", "packagist.org"]
+        );
+    }
 }
