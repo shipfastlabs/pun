@@ -771,6 +771,8 @@ $x = 'unterminated class Fake5 {}
     }
 
     /// A file the scan can't read is the same error with the class cache as without it, and nothing is kept.
+    // Unix modes.
+    #[cfg(unix)]
     #[test]
     fn an_unreadable_file_is_not_cached() {
         use std::os::unix::fs::PermissionsExt;
@@ -803,6 +805,8 @@ $x = 'unterminated class Fake5 {}
         std::fs::remove_dir_all(&t).unwrap();
     }
 
+    // It makes a named pipe with mkfifo.
+    #[cfg(unix)]
     #[test]
     fn scans_like_composer() {
         let t = std::env::temp_dir().join(format!("pun-classmap-scan-{}", std::process::id()));
@@ -832,8 +836,8 @@ $x = 'unterminated class Fake5 {}
         ] {
             std::fs::write(t.join(file), code).unwrap();
         }
-        std::os::unix::fs::symlink(t.join("real"), d.join("linked")).unwrap();
-        std::os::unix::fs::symlink(t.join("nowhere"), d.join("dangling")).unwrap();
+        crate::fs_compat::symlink(t.join("real"), d.join("linked")).unwrap();
+        crate::fs_compat::symlink(t.join("nowhere"), d.join("dangling")).unwrap();
         assert!(
             std::process::Command::new("mkfifo")
                 .arg(d.join("pipe"))
@@ -902,9 +906,9 @@ $x = 'unterminated class Fake5 {}
         std::fs::create_dir_all(t.join("d/sub")).unwrap();
         std::fs::write(t.join("d/sub/A.php"), "<?php class A {}\n").unwrap();
         for link in ["l1", "l2", "l3"] {
-            std::os::unix::fs::symlink(t.join("d"), t.join("d/sub").join(link)).unwrap();
+            crate::fs_compat::symlink(t.join("d"), t.join("d/sub").join(link)).unwrap();
         }
-        std::os::unix::fs::symlink(t.join("d/sub"), t.join("d/sub/l4")).unwrap();
+        crate::fs_compat::symlink(t.join("d/sub"), t.join("d/sub/l4")).unwrap();
         let dir = t.join("d").to_string_lossy().into_owned();
         let job = Job {
             dir: dir.clone(),

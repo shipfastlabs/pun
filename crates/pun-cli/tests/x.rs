@@ -91,7 +91,7 @@ fn runs_a_packages_command() {
     );
 
     let punx = home.join("punx");
-    std::os::unix::fs::symlink(pun, &punx).unwrap();
+    common::symlink(pun, &punx).unwrap();
     let (out, err, code) = run(&punx, &work, &home, &["acme/tool:*", "other", "x"]);
     assert_eq!((out.as_str(), code), ("other x\n", Some(0)), "{err}");
     assert!(!err.contains("Installing"), "{err}");
@@ -169,7 +169,7 @@ fn refreshes_a_day_old_install() {
     );
     let work = home.join("work");
     let punx = home.join("punx");
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_pun"), &punx).unwrap();
+    common::symlink(env!("CARGO_BIN_EXE_pun"), &punx).unwrap();
 
     let dir = home.join("cache/x/acme/nobin/latest");
     let lock = dir.join("composer.lock");
@@ -244,7 +244,7 @@ fn punx(home: &Path) -> (PathBuf, PathBuf) {
     let work = home.join("work");
     std::fs::create_dir_all(&work).unwrap();
     let punx = home.join("punx");
-    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_pun"), &punx).unwrap();
+    common::symlink(env!("CARGO_BIN_EXE_pun"), &punx).unwrap();
     (punx, work)
 }
 

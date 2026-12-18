@@ -1423,7 +1423,6 @@ fn process_file(
 /// place, which keeps its inode and so its owner, group and mode.
 fn replace(path: &Path, read: &[u8], bytes: &[u8]) -> std::io::Result<()> {
     use std::io::{Read, Write};
-    use std::os::unix::fs::MetadataExt;
     let mut target = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -1438,8 +1437,15 @@ fn replace(path: &Path, read: &[u8], bytes: &[u8]) -> std::io::Result<()> {
     let Ok((tmp, mut file)) = private_sibling(path) else {
         return std::fs::write(path, bytes);
     };
-    let grouped = file.metadata().is_ok_and(|m| m.gid() == meta.gid())
-        || std::os::unix::fs::fchown(&file, None, Some(meta.gid())).is_ok();
+    #[cfg(unix)]
+    let grouped = {
+        use std::os::unix::fs::MetadataExt;
+        file.metadata().is_ok_and(|m| m.gid() == meta.gid())
+            || std::os::unix::fs::fchown(&file, None, Some(meta.gid())).is_ok()
+    };
+    // Windows files have no group to keep.
+    #[cfg(not(unix))]
+    let grouped = true;
     if !grouped {
         drop(file);
         drop(std::fs::remove_file(&tmp));
@@ -1510,14 +1516,12 @@ fn swap_in(path: &Path, bytes: &[u8], mode: Option<std::fs::Permissions>) -> std
 /// already at that name (a planted symlink included) fails the call instead of receiving the write.
 pub(crate) fn private_sibling(path: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
     use std::hash::{BuildHasher, Hasher};
-    use std::os::unix::fs::OpenOptionsExt;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let random = std::collections::hash_map::RandomState::new()
         .build_hasher()
         .finish();
     let tmp = path.with_file_name(format!(".{name}.pun-{}-{random:016x}", std::process::id()));
-    let file = (std::fs::OpenOptions::new().write(true).create_new(true))
-        .mode(0o600)
+    let file = crate::fs_compat::private(std::fs::OpenOptions::new().write(true).create_new(true))
         .open(&tmp)?;
     Ok((tmp, file))
 }
@@ -1693,6 +1697,8 @@ mod tests {
         );
     }
 
+    // Unix modes.
+    #[cfg(unix)]
     #[test]
     fn replace_swaps_the_file_in() {
         use std::os::unix::fs::PermissionsExt;
@@ -1740,6 +1746,8 @@ mod tests {
     /// The staging file is new, owner-only and never an entry that was already there: a symlink planted at the name
     /// staging once used (`.a.php.pun-<pid>`) leaves its target alone, and the sibling starts at 0600 whatever the mode
     /// of the file it stands in for.
+    // Unix modes.
+    #[cfg(unix)]
     #[test]
     fn replace_stages_in_a_new_private_file() {
         use std::os::unix::fs::PermissionsExt;
@@ -1766,6 +1774,8 @@ mod tests {
 
     /// In a setgid directory a new file takes the directory's group; the replacement keeps the old file's group, so
     /// the mode bits it copies still apply to the group they applied to. Needs a second group to put the directory in.
+    // Unix groups.
+    #[cfg(unix)]
     #[test]
     fn replace_keeps_the_group_in_a_setgid_directory() {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};

@@ -153,7 +153,7 @@ fn watch_reformats_like_pint() {
     // A new symlink to a file outside the project is skipped, as a full run skips it: the file it leads to stays.
     let outside = scratch("watch", "outside").join("O.php");
     std::fs::write(&outside, "<?php\n$o = array(1);\n").unwrap();
-    std::os::unix::fs::symlink(&outside, dir.join("app/Link.php")).unwrap();
+    common::symlink(&outside, dir.join("app/Link.php")).unwrap();
     write_files(&dir, &edits);
     let (second, after) = pint(&fixed, &edits, true);
     assert!(second.contains("2 files"), "{second}");
@@ -174,6 +174,7 @@ fn watch_reformats_like_pint() {
     let o = std::fs::read_to_string(&outside).unwrap();
     assert_eq!(o, "<?php\n$o = array(1);\n");
     std::thread::sleep(Duration::from_millis(1500));
+    #[cfg(unix)]
     let printed = out.lock().unwrap().len();
     assert_eq!(runs(&out.lock().unwrap()).len(), 2);
 
@@ -186,19 +187,23 @@ fn watch_reformats_like_pint() {
         ))
     });
     write_files(&dir, &[("pun.toml", &toml), ("app/U.php", "<?php\n")]);
-    std::fs::set_permissions(
-        dir.join("app/U.php"),
-        std::os::unix::fs::PermissionsExt::from_mode(0o000),
-    )
-    .unwrap();
-    if std::fs::read(dir.join("app/U.php")).is_err() {
-        wait_for("the read error", &err, |e| {
-            e.contains(&format!(
-                "Failed to read content from \"{}/app/U.php\".",
-                dir.display()
-            ))
-        });
-        assert_eq!(out.lock().unwrap().len(), printed);
+    // An unreadable file: a Unix mode.
+    #[cfg(unix)]
+    {
+        std::fs::set_permissions(
+            dir.join("app/U.php"),
+            std::os::unix::fs::PermissionsExt::from_mode(0o000),
+        )
+        .unwrap();
+        if std::fs::read(dir.join("app/U.php")).is_err() {
+            wait_for("the read error", &err, |e| {
+                e.contains(&format!(
+                    "Failed to read content from \"{}/app/U.php\".",
+                    dir.display()
+                ))
+            });
+            assert_eq!(out.lock().unwrap().len(), printed);
+        }
     }
 
     std::fs::remove_dir_all(&dir).unwrap();

@@ -1,3 +1,6 @@
+// Its stand-in tools and scripts are sh scripts, and the Composer shim downloads only the Linux and macOS releases.
+#![cfg(unix)]
+
 mod common;
 
 use common::{PUN, scratch};
@@ -111,7 +114,7 @@ fn shim_checks_the_build_attestation_before_it_unpacks_a_download() {
     let tools = dir.join("tools");
     std::fs::create_dir_all(&tools).unwrap();
     for tool in ["tar", "gzip", "rm"] {
-        std::os::unix::fs::symlink(which(tool).unwrap(), tools.join(tool)).unwrap();
+        common::symlink(which(tool).unwrap(), tools.join(tool)).unwrap();
     }
     let log = dir.join("gh.log");
     let gh = |verify: u8| fake_gh(&dir, &log, &tools, verify);

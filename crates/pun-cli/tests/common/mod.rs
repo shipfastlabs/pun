@@ -15,6 +15,28 @@ pub(crate) fn oracle() -> Option<PathBuf> {
     p.exists().then(|| p.canonicalize().unwrap())
 }
 
+/// A symbolic link at `link` to `target`, which is relative to the link's directory unless it is absolute.
+#[cfg(unix)]
+pub(crate) fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+/// A symbolic link at `link` to `target`, which is relative to the link's directory unless it is absolute. Windows
+/// makes a directory link when the target is a directory, and resolves a relative target only with backslashes.
+#[cfg(windows)]
+pub(crate) fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    let link = link.as_ref();
+    let target = PathBuf::from(target.as_ref().to_string_lossy().replace('/', "\\"));
+    let resolved = link
+        .parent()
+        .map_or_else(|| target.clone(), |dir| dir.join(&target));
+    if resolved.is_dir() {
+        std::os::windows::fs::symlink_dir(&target, link)
+    } else {
+        std::os::windows::fs::symlink_file(&target, link)
+    }
+}
+
 pub(crate) fn scratch(prefix: &str, name: &str) -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
     let d = std::env::temp_dir().join(format!(

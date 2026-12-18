@@ -226,15 +226,31 @@ impl Runner {
             self.root_binary(&callable, with_args(&callable))
         };
         self.announce(event, &with_args(&callable));
-        // `/bin/sh`, as Symfony's Process starts it for Composer: the child's PATH puts the bin dir first. PHP's
-        // proc_open names it `sh` (`execl("/bin/sh", "sh", "-c", ...)`), which the shell's own errors start with.
-        let mut command = self.command("/bin/sh");
-        std::os::unix::process::CommandExt::arg0(&mut command, "sh");
+        let mut command = self.shell(&exec);
         // Composer gives the script the terminal only when its own output is one; otherwise it reads the script's
         // output through pipes and forwards it (ProcessExecutor::executeTty())
         let pipe = !self.quiet && !std::io::IsTerminal::is_terminal(&std::io::stdout());
-        let status = wait(command.arg("-c").arg(&exec), &exec, self.timeout, pipe)?;
+        let status = wait(&mut command, &exec, self.timeout, pipe)?;
         failed(&callable, event, status)
+    }
+
+    /// `/bin/sh -c exec`, as Symfony's Process starts it for Composer: the child's PATH puts the bin dir first. PHP's
+    /// `proc_open` names it `sh` (`execl("/bin/sh", "sh", "-c", ...)`), which the shell's own errors start with.
+    #[cfg(unix)]
+    fn shell(&self, exec: &str) -> Command {
+        let mut command = self.command("/bin/sh");
+        std::os::unix::process::CommandExt::arg0(&mut command, "sh");
+        command.arg("-c").arg(exec);
+        command
+    }
+
+    /// `cmd /D /S /C "exec"`, as Symfony's Process starts a command on Windows: `/S` takes the outer quotes off.
+    #[cfg(windows)]
+    fn shell(&self, exec: &str) -> Command {
+        let mut command = self.command("cmd");
+        command.args(["/D", "/S", "/C"]);
+        std::os::windows::process::CommandExt::raw_arg(&mut command, format!("\"{exec}\""));
+        command
     }
 
     /// `doDispatch`: a command that a binary of the root's own `bin` ends with, at a word boundary, runs through the
@@ -292,7 +308,10 @@ impl Runner {
         if word.is_empty() || self.base.join(word).exists() {
             return path_and_args.to_string();
         }
-        let found = which(word, &format!("{}:{}", self.bin_dir, self.path));
+        let found = which(
+            word,
+            &format!("{}{PATH_SEPARATOR}{}", self.bin_dir, self.path),
+        );
         format!("{found}{}", &path_and_args[end..])
     }
 
@@ -300,8 +319,10 @@ impl Runner {
         let mut c = Command::new(program);
         c.current_dir(&self.base);
         let path = &self.path;
-        if Path::new(&self.bin_dir).is_dir() && !path.split(':').any(|p| p == self.bin_dir) {
-            c.env("PATH", format!("{}:{path}", self.bin_dir));
+        if Path::new(&self.bin_dir).is_dir()
+            && !path.split(PATH_SEPARATOR).any(|p| p == self.bin_dir)
+        {
+            c.env("PATH", format!("{}{PATH_SEPARATOR}{path}", self.bin_dir));
         }
         if self.dev_mode_env {
             c.env("COMPOSER_DEV_MODE", if self.dev_mode { "1" } else { "0" });
@@ -351,6 +372,9 @@ pub const SCRIPT_EVENTS: [&str; 12] = [
     "post-create-project-cmd",
 ];
 
+/// What separates the directories of `PATH`.
+const PATH_SEPARATOR: char = if cfg!(windows) { ';' } else { ':' };
+
 /// Runs `command` to its end, or stops it after `timeout` seconds (0, or more than the clock can hold, for never) as
 /// Symfony's Process does: SIGTERM, then SIGKILL when it is still running a moment later. Composer then fails with the
 /// Process's message. With `pipe`, the child's output goes through Pun, which forwards it until the child ends, as
@@ -371,18 +395,37 @@ fn wait(
     }
     let mut child = command.spawn()?;
     let forwarding = pipe.then(|| forward(&mut child));
-    let exited = exit_signal(child.id());
-    let timed_out = limit.is_some_and(|limit| exited.recv_timeout(limit).is_err());
-    if timed_out {
-        if let Ok(pid) = libc::pid_t::try_from(child.id()) {
-            // SAFETY: `kill` takes any pid and signal; only this thread reaps the child, which it hasn't yet, so the
-            // pid is still the child's.
-            unsafe { libc::kill(pid, libc::SIGTERM) };
+    #[cfg(unix)]
+    let timed_out = {
+        let exited = exit_signal(child.id());
+        let timed_out = limit.is_some_and(|limit| exited.recv_timeout(limit).is_err());
+        if timed_out {
+            if let Ok(pid) = libc::pid_t::try_from(child.id()) {
+                // SAFETY: `kill` takes any pid and signal; only this thread reaps the child, which it hasn't yet, so
+                // the pid is still the child's.
+                unsafe { libc::kill(pid, libc::SIGTERM) };
+            }
+            if exited.recv_timeout(Duration::from_millis(1)).is_err() {
+                let _ = child.kill();
+            }
         }
-        if exited.recv_timeout(Duration::from_millis(1)).is_err() {
+        timed_out
+    };
+    // Windows has no SIGTERM: a child still running at the limit is terminated, as Symfony's Process does there.
+    #[cfg(not(unix))]
+    let timed_out = {
+        let timed_out = limit.is_some_and(|limit| {
+            let end = Instant::now() + limit;
+            while child.try_wait().is_ok_and(|status| status.is_none()) && Instant::now() < end {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            child.try_wait().is_ok_and(|status| status.is_none())
+        });
+        if timed_out {
             let _ = child.kill();
         }
-    }
+        timed_out
+    };
     let status = child.wait();
     if let Some((stop, done)) = forwarding {
         // the output the child wrote before it ended, which the Process reads once more after it exits
@@ -446,6 +489,7 @@ fn forward(
 
 /// A message when process `pid` exits, from a thread that waits for it without reaping it (`WNOWAIT`): the caller
 /// still owns the exit status, and the pid stays the child's until the caller reaps it.
+#[cfg(unix)]
 fn exit_signal(pid: u32) -> std::sync::mpsc::Receiver<()> {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -520,13 +564,14 @@ fn php_int(s: &str) -> i64 {
 /// Composer's error for a script that exited with `status`, carrying its code: a shell killed by a signal exits
 /// 128 plus the signal, as Symfony's Process reports it.
 fn failed(callable: &str, event: &str, status: std::process::ExitStatus) -> Result<()> {
-    use std::os::unix::process::ExitStatusExt;
     if status.success() {
         return Ok(());
     }
-    let code = (status.code())
-        .or_else(|| status.signal().map(|s| 128 + s))
-        .unwrap_or(1);
+    let code = status.code();
+    #[cfg(unix)]
+    let code =
+        code.or_else(|| std::os::unix::process::ExitStatusExt::signal(&status).map(|s| 128 + s));
+    let code = code.unwrap_or(1);
     Err(Error::Script {
         message: format!(
             "Script {callable} handling the {event} event returned with error code {code}"
@@ -545,7 +590,6 @@ pub(crate) struct Helper {
 impl Helper {
     pub(crate) fn new(name: &str, source: &str) -> std::io::Result<Helper> {
         use std::io::Write;
-        use std::os::unix::fs::DirBuilderExt;
         let nanos = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH))
             .map_or(0, |d| d.as_nanos());
         let mut attempt = 0;
@@ -553,7 +597,14 @@ impl Helper {
             let dir = std::env::temp_dir()
                 .join(format!("pun-{}-{nanos:x}-{attempt}", std::process::id()));
             // `mkdir` fails on any existing entry, a link included, so the directory is new and ours.
-            match std::fs::DirBuilder::new().mode(0o700).create(&dir) {
+            #[cfg(unix)]
+            let created =
+                std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700)
+                    .create(&dir);
+            // Elsewhere the directory inherits the access control list of the user's temp directory.
+            #[cfg(not(unix))]
+            let created = std::fs::create_dir(&dir);
+            match created {
                 Ok(()) => {
                     let helper = Helper {
                         path: dir.join(name),
@@ -585,6 +636,7 @@ impl Drop for Helper {
 
 /// `program`'s path in `path`, the PATH pun started with, so a bin the scripts' PATH puts first can't stand in for
 /// PHP (Composer runs its own `PHP_BINARY`); `program` itself when it has a slash or isn't found.
+#[cfg(unix)]
 fn which(program: &str, path: &str) -> String {
     use std::os::unix::fs::PermissionsExt;
     if program.contains('/') {
@@ -595,6 +647,31 @@ fn which(program: &str, path: &str) -> String {
         .find(|p| {
             std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
         })
+        .map_or_else(|| program.to_string(), |p| p.to_string_lossy().into_owned())
+}
+
+/// `program`'s path in `path` on Windows: either slash makes it a path, and a name without an extension is tried
+/// with each of `PATHEXT`'s, as Windows has no execute bit.
+#[cfg(not(unix))]
+fn which(program: &str, path: &str) -> String {
+    if program.contains(['/', '\\']) {
+        return program.to_string();
+    }
+    let extensions: Vec<String> = if Path::new(program).extension().is_some() {
+        vec![String::new()]
+    } else {
+        (std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string()))
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(str::to_ascii_lowercase)
+            .collect()
+    };
+    (path.split(';').filter(|d| !d.is_empty()))
+        .flat_map(|d| {
+            let dir = Path::new(d);
+            (extensions.iter()).map(move |e| dir.join(format!("{program}{e}")))
+        })
+        .find(|p| p.is_file())
         .map_or_else(|| program.to_string(), |p| p.to_string_lossy().into_owned())
 }
 
@@ -609,8 +686,15 @@ fn php_path(env: Option<String>, path: &str) -> String {
     std::fs::canonicalize(&php).map_or(php, |p| p.to_string_lossy().into_owned())
 }
 
+#[cfg(unix)]
 fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// A `cmd` word, as Symfony's Process quotes one on Windows: in double quotes, each double quote doubled.
+#[cfg(not(unix))]
+fn quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('"', "\"\""))
 }
 
 fn split_args(command: &str) -> Vec<String> {
@@ -675,6 +759,8 @@ mod tests {
         Runner::new(dir, &vendor, &bin, &manifest, true, &env(dir)).dispatch(event, &[])
     }
 
+    // Its stand-in tools are sh scripts.
+    #[cfg(unix)]
     #[test]
     fn commands_references_and_environment() {
         let d = project("run");
@@ -762,6 +848,8 @@ mod tests {
 
     /// Composer runs scripts with `/bin/sh` and its own PHP; a dependency's `sh` or `php` in the bin dir, which the
     /// scripts' PATH puts first, runs neither.
+    // Its stand-in tools are sh scripts.
+    #[cfg(unix)]
     #[test]
     fn the_bin_dir_does_not_supply_the_interpreters() {
         let d = project("interpreters");
@@ -785,6 +873,8 @@ mod tests {
 
     /// The callback runner goes in a new private directory: a link at a guessable name in the shared temporary
     /// directory is neither written through nor run.
+    // Unix modes.
+    #[cfg(unix)]
     #[test]
     fn helpers_are_private_and_new() {
         use std::os::unix::fs::PermissionsExt;
@@ -890,6 +980,8 @@ mod tests {
 
     /// Composer 2.11.2 runs `@php tool x` with `vendor/bin/tool` (a PHP file without a shebang) found on the PATH, the
     /// bin dir first; a name that is a file in the project stays as it is.
+    // Unix execute bits.
+    #[cfg(unix)]
     #[test]
     fn php_scripts_are_found_on_the_path() {
         let d = project("php-path");

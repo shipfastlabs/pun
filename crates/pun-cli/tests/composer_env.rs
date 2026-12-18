@@ -5,6 +5,7 @@ mod common;
 
 use common::pty::{pun, pun_with};
 use common::read;
+#[cfg(unix)]
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -200,7 +201,12 @@ fn an_unchanged_lock_is_not_written() {
     ok(&pun(&d, &["install"]));
     let stamp = |d: &Path| {
         let m = std::fs::metadata(d.join("composer.lock")).unwrap();
-        (m.ino(), m.modified().unwrap())
+        #[cfg(unix)]
+        let inode = std::os::unix::fs::MetadataExt::ino(&m);
+        // Windows has no inode in stable Rust; the modification time alone tells a rewrite.
+        #[cfg(not(unix))]
+        let inode = 0;
+        (inode, m.modified().unwrap())
     };
     let before = stamp(&d);
     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -258,12 +264,14 @@ fn bump_after_update_matches_composer() {
 }
 
 /// `Filesystem::safeFilePutContents`: composer.json is written through a symbolic link and keeps its mode.
+// Unix modes.
+#[cfg(unix)]
 #[test]
 fn composer_json_is_written_through_a_link_with_its_mode() {
     let d = fixture("json-link");
     std::fs::create_dir(d.join("real")).unwrap();
     std::fs::rename(d.join("composer.json"), d.join("real/composer.json")).unwrap();
-    std::os::unix::fs::symlink("real/composer.json", d.join("composer.json")).unwrap();
+    common::symlink("real/composer.json", d.join("composer.json")).unwrap();
     let real = d.join("real/composer.json");
     std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o640)).unwrap();
     ok(&pun(&d, &["remove", "acme/tools", "--dev"]));

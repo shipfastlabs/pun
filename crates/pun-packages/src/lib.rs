@@ -7,6 +7,7 @@ pub mod constraint;
 pub mod error;
 pub mod fetch;
 pub mod fingerprint;
+mod fs_compat;
 pub mod install;
 pub mod installed;
 mod kept;

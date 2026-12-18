@@ -134,7 +134,7 @@ fn stays_inside_the_project() {
             ("app/Ignored.php", IGNORED),
         ],
     );
-    std::os::unix::fs::symlink(outside.join("Linked.php"), d.join("app/Linked.php")).unwrap();
+    common::symlink(outside.join("Linked.php"), d.join("app/Linked.php")).unwrap();
     let (out, err, code) = pun(&d, &["migrate", "--yes"]);
     assert_eq!(code, Some(0), "{out}{err}");
     assert_eq!(read(&d, "app/Ignored.php"), REWRITTEN);
@@ -144,7 +144,7 @@ fn stays_inside_the_project() {
     let message = "x pun.toml is a symlink that leads outside the project; migrate doesn't read or write through it. Remove it, then run `pun migrate` again.\n";
     for target in ["secret.toml", "made.toml"] {
         std::fs::remove_file(d.join("pun.toml")).unwrap();
-        std::os::unix::fs::symlink(outside.join(target), d.join("pun.toml")).unwrap();
+        common::symlink(outside.join(target), d.join("pun.toml")).unwrap();
         for args in [
             &["migrate", "--dry-run", "--yes"][..],
             &["migrate", "--yes"],
@@ -1003,7 +1003,7 @@ fn phpstan_baseline_extensions_options_and_ignores() {
         ],
     );
     std::fs::create_dir_all(d.join("vendor/phpstan")).unwrap();
-    std::os::unix::fs::symlink(strict, d.join("vendor/phpstan/phpstan-strict-rules")).unwrap();
+    common::symlink(strict, d.join("vendor/phpstan/phpstan-strict-rules")).unwrap();
     let (out, _, code) = pun(&d, &["migrate", "--yes"]);
     assert_eq!(code, Some(0), "{out}");
     let out = counts(&out);
@@ -1068,7 +1068,7 @@ fn phpstan_shared_config_in_a_package_is_followed() {
             ],
         );
         std::fs::create_dir_all(d.join("vendor/larastan")).unwrap();
-        std::os::unix::fs::symlink(&larastan, d.join("vendor/larastan/larastan")).unwrap();
+        common::symlink(&larastan, d.join("vendor/larastan/larastan")).unwrap();
         let (out, _, code) = pun(&d, &["migrate", "--yes", "--from", "phpstan"]);
         assert_eq!(code, Some(0), "{out}");
         (out, read(&d, "pun.toml"))
@@ -1119,7 +1119,7 @@ fn rector_paths_skips_and_unsupported_rules() {
             ("tools/z.php", "<?php\n"),
         ],
     );
-    std::os::unix::fs::symlink(vendor, d.join("vendor")).unwrap();
+    common::symlink(vendor, d.join("vendor")).unwrap();
     let (out, err, code) = pun(&d, &["migrate", "--yes"]);
     assert_eq!(code, Some(0), "{out}{err}");
     let out = counts(&out);
@@ -1295,7 +1295,7 @@ fn rector_warnings_on_stdout() {
             ("src/a.php", "<?php\n"),
         ],
     );
-    std::os::unix::fs::symlink(vendor, d.join("vendor")).unwrap();
+    common::symlink(vendor, d.join("vendor")).unwrap();
     let (out, err, code) = pun(&d, &["migrate", "--yes"]);
     assert_eq!((err.as_str(), code), ("", Some(0)), "{out}");
     assert!(
@@ -1381,7 +1381,7 @@ fn rector_settings_without_an_equivalent_are_listed() {
             ("src/a.php", "<?php\n"),
         ],
     );
-    std::os::unix::fs::symlink(vendor, d.join("vendor")).unwrap();
+    common::symlink(vendor, d.join("vendor")).unwrap();
     let (out, err, code) = pun(&d, &["migrate", "--yes"]);
     assert_eq!((err.as_str(), code), ("", Some(0)), "{out}");
     assert!(
@@ -1433,7 +1433,7 @@ fn rector_php82_set_turns_on_the_php_8_2_rules() {
                 ("src/a.php", code),
             ],
         );
-        std::os::unix::fs::symlink(&vendor, d.join("vendor")).unwrap();
+        common::symlink(&vendor, d.join("vendor")).unwrap();
         let (out, err, status) = pun(&d, &["migrate", "--yes"]);
         assert_eq!((err.as_str(), status), ("", Some(0)), "{out}");
         assert!(counts(&out).starts_with(summary), "{out}");

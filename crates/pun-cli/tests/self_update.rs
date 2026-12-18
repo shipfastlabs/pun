@@ -1,3 +1,6 @@
+// `pun self-update` installs only the Linux and macOS releases.
+#![cfg(unix)]
+
 mod common;
 
 use common::{clean_env, scratch};

@@ -17,11 +17,11 @@
 //! Composer's modes in every link mode.
 
 use crate::error::{Context, Result, bail};
+use crate::fs_compat;
 use crate::lock::LockedPackage;
 use crate::php::sha256;
 use rayon::prelude::*;
 use serde_json::Value;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -46,19 +46,7 @@ impl LinkMode {
 }
 
 /// The process's umask, read once before any thread creates files.
-static UMASK: LazyLock<u32> = LazyLock::new(umask);
-
-#[cfg_attr(
-    target_os = "linux",
-    expect(clippy::useless_conversion, reason = "mode_t is u16 on macOS")
-)]
-fn umask() -> u32 {
-    // SAFETY: umask only swaps the process's file mode mask; it is set back at once.
-    let old = unsafe { libc::umask(0o022) };
-    // SAFETY: as above.
-    unsafe { libc::umask(old) };
-    u32::from(old)
-}
+static UMASK: LazyLock<u32> = LazyLock::new(fs_compat::umask);
 
 pub struct Store {
     root: PathBuf,
@@ -261,7 +249,7 @@ impl Store {
                     return self.link_tree(&src, &dst, stored);
                 }
                 if kind.is_symlink() {
-                    std::os::unix::fs::symlink(std::fs::read_link(&src)?, &dst)?;
+                    fs_compat::symlink(std::fs::read_link(&src)?, &dst)?;
                 } else if stored
                     .is_some_and(|t| e.metadata().and_then(|m| m.modified()).is_ok_and(|m| m > t))
                 {
@@ -299,9 +287,9 @@ impl Drop for Store {
 }
 
 fn same_mode(meta: &std::fs::Metadata, path: &Path) -> std::io::Result<()> {
-    let want = meta.mode() & 0o7777;
-    if std::fs::metadata(path)?.mode() & 0o7777 != want {
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(want))?;
+    let want = fs_compat::mode(meta);
+    if fs_compat::mode(&std::fs::metadata(path)?) != want {
+        fs_compat::set_mode(path, want)?;
     }
     Ok(())
 }
@@ -340,10 +328,18 @@ fn clone(src: &Path, dst: &Path) -> std::io::Result<()> {
     Err(std::io::Error::last_os_error())
 }
 
+/// No copy-on-write clone call elsewhere: the files are copied.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn clone(_src: &Path, _dst: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+    #[cfg(unix)]
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
     fn package(dist: &serde_json::Value) -> LockedPackage {
         LockedPackage(
@@ -380,6 +376,8 @@ mod tests {
 
     /// Each mode gives the same files, modes and symlinks; only hardlinks share the store's inodes, and a failed
     /// fill leaves neither an entry nor a target behind.
+    // Unix modes and link counts.
+    #[cfg(unix)]
     #[test]
     fn every_mode_links_the_same_tree() {
         let t = std::env::temp_dir().join(format!("pun-store-{}", std::process::id()));
@@ -464,6 +462,7 @@ mod tests {
     /// A directory keeps the mode it was extracted with (a 0700 or a read-only 0555 one too); another
     /// process storing the same entry first wins without an error; an entry that can't be read fails the install
     /// and leaves no temporary directory in `vendor/`.
+    #[cfg(unix)]
     #[test]
     fn modes_races_and_unreadable_entries() {
         let t = std::env::temp_dir().join(format!("pun-store-race-{}", std::process::id()));

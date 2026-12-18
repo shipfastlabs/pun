@@ -95,7 +95,11 @@ fn scripts_dir(cache: Option<PathBuf>, name: &str) -> std::io::Result<PathBuf> {
         return Ok(cache.join(name));
     }
     let dir = std::env::temp_dir().join(format!("pun-{name}-{}", std::process::id()));
+    #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700).create(&dir)?;
+    // Elsewhere the directory inherits the access control list of the user's temp directory.
+    #[cfg(not(unix))]
+    std::fs::create_dir(&dir)?;
     Ok(dir)
 }
 
@@ -332,9 +336,12 @@ mod tests {
         let name = format!("test-private-{}", std::process::id());
         let private = scripts_dir(None, &name).unwrap();
         assert!(private.starts_with(std::env::temp_dir()));
-        let mode =
-            std::os::unix::fs::PermissionsExt::mode(&private.metadata().unwrap().permissions());
-        assert_eq!(mode & 0o777, 0o700);
+        #[cfg(unix)]
+        {
+            let permissions = private.metadata().unwrap().permissions();
+            let mode = std::os::unix::fs::PermissionsExt::mode(&permissions);
+            assert_eq!(mode & 0o777, 0o700);
+        }
         assert!(scripts_dir(None, &name).is_err());
         std::fs::remove_dir(&private).unwrap();
         assert_eq!(

@@ -13,7 +13,10 @@ use crate::php::sha1;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::fmt::Write as _;
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
+#[cfg(windows)]
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// What a no-op install reports again.
@@ -91,6 +94,7 @@ pub fn stamp(path: &Path, follow: bool) -> Value {
     meta.map_or(Value::Null, |m| Value::String(identity(&m)))
 }
 
+#[cfg(unix)]
 fn identity(m: &std::fs::Metadata) -> String {
     format!(
         "{}:{}:{}:{:o}:{}.{}:{}.{}",
@@ -105,6 +109,36 @@ fn identity(m: &std::fs::Metadata) -> String {
     )
 }
 
+/// Windows keeps no inode or change time: kind, size, attributes, and write and creation times in 100 ns units.
+#[cfg(windows)]
+fn identity(m: &std::fs::Metadata) -> String {
+    format!(
+        "{}:{}:{:o}:{}:{}",
+        u8::from(m.is_dir()),
+        m.file_size(),
+        m.file_attributes(),
+        m.last_write_time(),
+        m.creation_time()
+    )
+}
+
+/// What identifies the directory `path` across the links that reach it: its device and inode.
+#[cfg(unix)]
+fn directory_key(_path: &Path, m: &std::fs::Metadata) -> (u64, u64) {
+    (m.dev(), m.ino())
+}
+
+/// Stable Rust has no file index on Windows, so the directory's resolved path stands for it.
+#[cfg(windows)]
+fn directory_key(path: &Path, _m: &std::fs::Metadata) -> (u64, u64) {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::fs::canonicalize(path)
+        .unwrap_or_else(|_| path.to_path_buf())
+        .hash(&mut hasher);
+    (0, hasher.finish())
+}
+
 /// Appends the stamp of `path` and of everything below it, in name order, following symlinks as the class map
 /// scan follows them; a directory reached twice (by device and inode) is listed once.
 pub fn tree<S: std::hash::BuildHasher>(
@@ -117,7 +151,7 @@ pub fn tree<S: std::hash::BuildHasher>(
         return;
     };
     let _ = writeln!(out, "{}\t{}", path.display(), identity(&m));
-    if !m.is_dir() || !seen.insert((m.dev(), m.ino())) {
+    if !m.is_dir() || !seen.insert(directory_key(path, &m)) {
         return;
     }
     let mut names: Vec<_> = (std::fs::read_dir(path).into_iter().flatten().flatten())
@@ -172,7 +206,7 @@ mod tests {
             tree(&t.join("src"), &mut out, &mut HashSet::new());
             out
         };
-        std::os::unix::fs::symlink(t.join("src"), t.join("src/sub/loop")).unwrap();
+        crate::fs_compat::symlink(t.join("src"), t.join("src/sub/loop")).unwrap();
         let before = listing(&t);
         assert_eq!(before.lines().count(), 4, "{before}");
         assert_eq!(before, listing(&t));

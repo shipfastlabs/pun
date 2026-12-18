@@ -2,6 +2,9 @@
 //! .oracle/ and scripts/ but has its own two-project corpus. Expected counts and diffs are
 //! hand-derived from the corpus below: Pint (laravel preset) turns `array(...)` into `[...]`.
 
+// The fake tools below are `#!/bin/sh` scripts, which only Unix runs.
+#![cfg(unix)]
+
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};

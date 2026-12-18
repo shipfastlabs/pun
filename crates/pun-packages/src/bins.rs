@@ -1,7 +1,6 @@
 use crate::paths::{shortest, shortest_code};
 use pcre2::bytes::Regex;
 use std::fmt::Write as _;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -238,8 +237,8 @@ pub fn write(proxy: &Proxy, bin_dir: &Path) -> std::io::Result<()> {
     // Only a mode that differs is changed, so an unchanged install leaves the files' change times alone (the
     // no-op fingerprint reads them).
     for path in [link.as_path(), Path::new(&proxy.target)] {
-        if std::fs::metadata(path)?.permissions().mode() & 0o7777 != 0o755 {
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+        if crate::fs_compat::mode(&std::fs::metadata(path)?) != 0o755 {
+            crate::fs_compat::set_mode(path, 0o755)?;
         }
     }
     Ok(())

@@ -1940,6 +1940,8 @@ mod tests {
         all
     }
 
+    // A read-only directory refuses writes only on Unix.
+    #[cfg(unix)]
     #[test]
     fn reads_a_composer_repository_as_composer() {
         let (base, seen, down) = serve(&[]);

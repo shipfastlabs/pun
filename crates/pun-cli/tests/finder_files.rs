@@ -245,6 +245,8 @@ fn exclusions_test_absolute_paths() {
     assert!(e.is_excluded(&root.join("src/Generated.php")));
 }
 
+// An unreadable directory: a Unix mode.
+#[cfg(unix)]
 #[test]
 fn an_unreadable_directory_fails_the_walk() {
     use std::os::unix::fs::PermissionsExt;

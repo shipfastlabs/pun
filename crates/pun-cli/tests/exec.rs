@@ -6,6 +6,9 @@
 //! /bin/sh itself says (`stderr_tail`), which differs between systems, only Composer's lines after it count. A result
 //! that differs between macOS (bash as /bin/sh) and Linux (dash) is under the case's `macos` and `linux`.
 
+// The binaries it runs are sh scripts.
+#![cfg(unix)]
+
 mod common;
 
 use common::{PUN, scratch};

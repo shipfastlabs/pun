@@ -358,6 +358,7 @@ pub fn fnmatch(pattern: &[u8], string: &[u8]) -> bool {
 }
 
 /// PHP's `fnmatch($pattern, $string, $flags)` with `FNM_NOESCAPE` and `FNM_CASEFOLD` as asked.
+#[cfg(unix)]
 pub fn fnmatch_flags(pattern: &[u8], string: &[u8], noescape: bool, casefold: bool) -> bool {
     use std::ffi::CString;
     let flags = if noescape { libc::FNM_NOESCAPE } else { 0 }
@@ -372,6 +373,7 @@ pub fn fnmatch_flags(pattern: &[u8], string: &[u8], noescape: bool, casefold: bo
 /// PHP's `glob($pattern)` without flags: the C library's sorted matches, or an empty list when
 /// nothing matches. Without `GLOB_ERR`, the C library skips unreadable folders, so PHP's `false`
 /// comes only from a pattern with a NUL byte (a `ValueError` in PHP) or from no memory.
+#[cfg(unix)]
 pub fn glob(pattern: &[u8]) -> Vec<Vec<u8>> {
     use std::ffi::{CStr, CString};
     let Ok(pattern) = CString::new(pattern) else {
@@ -391,6 +393,163 @@ pub fn glob(pattern: &[u8]) -> Vec<Vec<u8>> {
     // SAFETY: found came from one glob call and is released once.
     unsafe { libc::globfree(&raw mut found) };
     paths
+}
+
+/// PHP's `fnmatch` where the C library has none (Windows): PHP's own BSD port (`win32/fnmatch.c`),
+/// without `FNM_PATHNAME` or `FNM_PERIOD`, as PHP passes neither here. Unlike glibc, an unclosed `[`
+/// never matches, a `]` right after `[` closes it, and there are no `[:class:]` names.
+#[cfg(not(unix))]
+pub fn fnmatch_flags(pattern: &[u8], string: &[u8], noescape: bool, casefold: bool) -> bool {
+    let fold = |c: u8| if casefold { c.to_ascii_lowercase() } else { c };
+    !pattern.contains(&0) && !string.contains(&0) && bsd_fnmatch(pattern, string, noescape, &fold)
+}
+
+#[cfg(not(unix))]
+fn bsd_fnmatch(mut p: &[u8], mut s: &[u8], noescape: bool, fold: &impl Fn(u8) -> u8) -> bool {
+    loop {
+        let Some((&c, rest)) = p.split_first() else {
+            return s.is_empty();
+        };
+        p = rest;
+        match c {
+            b'*' => {
+                while p.first() == Some(&b'*') {
+                    p = &p[1..];
+                }
+                return p.is_empty()
+                    || (0..s.len()).any(|i| bsd_fnmatch(p, &s[i..], noescape, fold));
+            }
+            b'?' | b'[' => {
+                let Some((&sc, tail)) = s.split_first() else {
+                    return false;
+                };
+                if c == b'[' {
+                    let Some(after) = rangematch(p, fold(sc), noescape, fold) else {
+                        return false;
+                    };
+                    p = after;
+                }
+                s = tail;
+            }
+            _ => {
+                // A trailing backslash matches itself.
+                let c = match p.split_first() {
+                    Some((&escaped, after)) if c == b'\\' && !noescape => {
+                        p = after;
+                        escaped
+                    }
+                    _ => c,
+                };
+                match s.split_first() {
+                    Some((&sc, tail)) if fold(sc) == fold(c) => s = tail,
+                    _ => return false,
+                }
+            }
+        }
+    }
+}
+
+/// PHP's `glob($pattern)` without flags where the C library has none (Windows): PHP's own BSD port
+/// (`win32/glob.c`). Both `/` and `\` separate segments, so `\` escapes nothing. A segment without
+/// `*`, `?` or `[` is kept as written and only has to exist, and a wildcard segment matches the
+/// folder's entries (`.` and `..` included) case-sensitively, skipping dot entries unless it starts
+/// with a dot. The matches come back sorted byte by byte, unreadable folders skipped.
+#[cfg(not(unix))]
+pub fn glob(pattern: &[u8]) -> Vec<Vec<u8>> {
+    let Ok(pattern) = std::str::from_utf8(pattern) else {
+        return Vec::new();
+    };
+    if pattern.contains('\0') {
+        return Vec::new();
+    }
+    let is_sep = |c: char| c == '/' || c == '\\';
+    let mut paths = vec![String::new()];
+    let mut rest = pattern;
+    while !rest.is_empty() {
+        let end = rest.find(is_sep).unwrap_or(rest.len());
+        let seps = rest[end..]
+            .find(|c| !is_sep(c))
+            .map_or(rest.len(), |n| end + n);
+        let (segment, sep) = (&rest[..end], &rest[end..seps]);
+        rest = &rest[seps..];
+        if !segment.contains(['*', '?', '[']) {
+            for path in &mut paths {
+                path.push_str(segment);
+                path.push_str(sep);
+            }
+            continue;
+        }
+        let last = rest.is_empty();
+        let mut next = Vec::new();
+        for path in &paths {
+            let dir = if path.is_empty() { "." } else { path.as_str() };
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                continue;
+            };
+            let names = (entries.flatten())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .chain([".".to_owned(), "..".to_owned()]);
+            for name in names {
+                if name.starts_with('.') && !segment.starts_with('.') {
+                    continue;
+                }
+                if !fnmatch_flags(segment.as_bytes(), name.as_bytes(), true, false) {
+                    continue;
+                }
+                let found = format!("{path}{name}");
+                if last || std::fs::metadata(&found).is_ok_and(|m| m.is_dir()) {
+                    next.push(found + sep);
+                }
+            }
+        }
+        paths = next;
+    }
+    let mut found: Vec<Vec<u8>> = (paths.into_iter())
+        .filter(|p| !p.is_empty() && std::fs::symlink_metadata(p).is_ok())
+        .map(String::into_bytes)
+        .collect();
+    found.sort();
+    found
+}
+
+/// The bracket expression after `[` against the folded `test`: the pattern after its `]` on a
+/// match, `None` on no match or an unclosed bracket (BSD's `rangematch`).
+#[cfg(not(unix))]
+fn rangematch<'a>(
+    mut p: &'a [u8],
+    test: u8,
+    noescape: bool,
+    fold: &impl Fn(u8) -> u8,
+) -> Option<&'a [u8]> {
+    let next = |p: &mut &'a [u8]| -> Option<u8> {
+        let (&c, rest) = p.split_first()?;
+        *p = rest;
+        if c == b'\\' && !noescape {
+            let (&c, rest) = p.split_first()?;
+            *p = rest;
+            return Some(c);
+        }
+        Some(c)
+    };
+    let negate = matches!(p.first(), Some(b'!' | b'^'));
+    if negate {
+        p = &p[1..];
+    }
+    let mut ok = false;
+    loop {
+        if let Some(rest) = p.strip_prefix(b"]") {
+            return (ok != negate).then_some(rest);
+        }
+        let lo = fold(next(&mut p)?);
+        match p {
+            [b'-', hi, ..] if *hi != b']' => {
+                p = &p[1..];
+                let hi = fold(next(&mut p)?);
+                ok |= (lo..=hi).contains(&test);
+            }
+            _ => ok |= lo == test,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

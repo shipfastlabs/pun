@@ -473,10 +473,9 @@ fn git_names(cfg: &Config, sel: &GitSelect) -> Result<std::collections::HashSet<
             untracked,
         ]),
         GitSelect::Staged => git(&cfg.root, &staged).map(|out| {
-            use std::os::unix::ffi::OsStrExt;
             (out.split(|&b| b == 0))
                 .filter(|n| !n.is_empty())
-                .map(|n| std::ffi::OsStr::from_bytes(n).into())
+                .map(git_path)
                 .collect()
         }),
     };
@@ -491,6 +490,18 @@ fn git_names(cfg: &Config, sel: &GitSelect) -> Result<std::collections::HashSet<
         }
     };
     Ok(names.iter().map(|n| cfg.root.join(n)).collect())
+}
+
+/// A path from git's `-z` output, byte for byte.
+#[cfg(unix)]
+fn git_path(name: &[u8]) -> PathBuf {
+    <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(name).into()
+}
+
+/// A path from git's `-z` output, which git writes in UTF-8 on Windows.
+#[cfg(not(unix))]
+fn git_path(name: &[u8]) -> PathBuf {
+    String::from_utf8_lossy(name).into_owned().into()
 }
 
 /// Whether `path` resolves outside `root` (canonical), a dangling symlink included: what is there isn't the project's.

@@ -151,9 +151,9 @@ const COMMON: &[&str] = &[
 ];
 
 fn with_links(root: &Path) {
-    std::os::unix::fs::symlink(root.join("app"), root.join("linkdir")).unwrap();
-    std::os::unix::fs::symlink(root.join("app/A.php"), root.join("app/L.php")).unwrap();
-    std::os::unix::fs::symlink(root.join("missing.php"), root.join("app/dangling.php")).unwrap();
+    common::symlink(root.join("app"), root.join("linkdir")).unwrap();
+    common::symlink(root.join("app/A.php"), root.join("app/L.php")).unwrap();
+    common::symlink(root.join("missing.php"), root.join("app/dangling.php")).unwrap();
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn finder_matches_pint() {
                 r#""full_opening_tag":true,"Pint/laravel_blade":true"#,
             ),
         );
-        std::os::unix::fs::symlink(&modules, root.join("node_modules")).unwrap();
+        common::symlink(&modules, root.join("node_modules")).unwrap();
         check(&root, None, &[]);
     }
 
@@ -410,8 +410,8 @@ fn git_selection_stays_in_the_project() {
     git(&root, &["add", "."]);
     git(&root, &["commit", "-qm", "init"]);
     git(&root, &["checkout", "-qb", "feature"]);
-    std::os::unix::fs::symlink(top.join("ext/O.php"), root.join("app/Out.php")).unwrap();
-    std::os::unix::fs::symlink("A.php", root.join("app/In.php")).unwrap();
+    common::symlink(top.join("ext/O.php"), root.join("app/Out.php")).unwrap();
+    common::symlink("A.php", root.join("app/In.php")).unwrap();
     let cfg = pun_config::from_toml(&root, "").unwrap();
     let inside = BTreeSet::from(["app/A.php".to_string()]);
     assert_eq!(
@@ -441,7 +441,7 @@ fn staged_selects_every_staged_file() {
     ];
     let top = common::tree("finder", &files, BAD);
     let root = top.join("sub");
-    std::os::unix::fs::symlink("A.php", root.join("app/Type.php")).unwrap();
+    common::symlink("A.php", root.join("app/Type.php")).unwrap();
     git(&top, &["init", "-q"]);
     git(&top, &["add", "."]);
     git(&top, &["commit", "-qm", "init"]);
