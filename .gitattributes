@@ -9,8 +9,10 @@ crates/pun-lint/tests/mago/style-require-todo-reference/Mago/*_comment_prefixes_
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /AGENTS.md export-ignore
+/CHANGELOG.md export-ignore
 /Cargo.lock export-ignore
 /Cargo.toml export-ignore
+/cliff.toml export-ignore
 /clippy.toml export-ignore
 /context export-ignore
 /corpus export-ignore
