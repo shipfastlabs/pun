@@ -129,15 +129,16 @@ The only author is Pushpak Chhajed <pushpak1300@gmail.com>. Do not add `Co-autho
 
 ## Releases
 
-Release only when Pushpak asks. Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml` (cargo-dist), which takes the four archives built in step 4, attests them, and publishes the GitHub release that `pun self-update`, `docs/public/install` and `composer/bin/pun` download. Packagist reads the same tag as the Composer package's version and lists it at once, so the archives must exist before the tag. A suffix such as `-beta.1` makes it a pre-release.
+Release only when Pushpak asks. Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml` (cargo-dist), which takes the four archives built in step 5, attests them, and publishes the GitHub release that `pun self-update`, `docs/public/install` and `composer/bin/pun` download. Packagist reads the same tag as the Composer package's version and lists it at once, so the archives must exist before the tag. A suffix such as `-beta.1` makes it a pre-release.
 
 1. Check that CI passed on the commit you release.
 2. Set the version in two places: `version` under `[workspace.package]` in `Cargo.toml`, and `PUN_VERSION` in `composer/bin/pun` (`tests/composer.rs` checks that they match). Run `cargo build -p punphp` so `Cargo.lock` follows, and check `target/debug/pun --version`.
-3. Commit the three files as `chore(release): version X.Y.Z` and push it to `origin/main`.
-4. Build that commit's archives with `gh workflow run build-archives.yml --ref main`, and wait until the run succeeds. If GitHub has no macOS runner and cancels a job, run `gh run rerun <id> --failed`. If main moved in the meantime, the run built another commit: check its commit with `gh run view <id> --json headSha`.
-5. Tag that commit with a lightweight tag, `git tag vX.Y.Z`, and push only the tag: `git push origin vX.Y.Z`. Don't tag before step 4 succeeded: the tag's run would build the archives itself, and `composer require` would fail until it finished.
-6. Watch the Release workflow (`gh run watch`). When it finishes, `gh release view vX.Y.Z` lists the four `punphp-<target>.tar.gz` archives, their `.sha256` files, `sha256.sum` and `dist-manifest.json`.
-7. Check the installed binary: `curl -fsSL https://punphp.com/install | sh -s -- vX.Y.Z`, then `pun --version`.
+3. Draft the release notes with [git-cliff](https://git-cliff.org) 2.14 or newer: `git cliff --unreleased --tag vX.Y.Z --prepend CHANGELOG.md` (`cliff.toml`). Then edit the new section for users: merge or drop entries nobody outside the repo would notice, and put code in backticks. Keep the `## X.Y.Z (date)` heading: cargo-dist finds the section by it and uses it as the GitHub release's title.
+4. Commit the four files as `chore(release): version X.Y.Z` and push it to `origin/main`.
+5. Build that commit's archives with `gh workflow run build-archives.yml --ref main`, and wait until the run succeeds. If GitHub has no macOS runner and cancels a job, run `gh run rerun <id> --failed`. If main moved in the meantime, the run built another commit: check its commit with `gh run view <id> --json headSha`.
+6. Tag that commit with a lightweight tag, `git tag vX.Y.Z`, and push only the tag: `git push origin vX.Y.Z`. Don't tag before step 5 succeeded: the tag's run would build the archives itself, and `composer require` would fail until it finished.
+7. Watch the Release workflow (`gh run watch`). When it finishes, `gh release view vX.Y.Z` lists the four `punphp-<target>.tar.gz` archives, their `.sha256` files, `sha256.sum` and `dist-manifest.json`.
+8. Check the installed binary: `curl -fsSL https://punphp.com/install | sh -s -- vX.Y.Z`, then `pun --version`.
 
 Never move or delete a published tag. If a release is broken, fix it on main and release the next patch version.
 
