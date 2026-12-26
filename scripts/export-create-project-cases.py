@@ -209,6 +209,15 @@ CASES = [
     case('repository-json-missing', ['create-project', 'acme/skeleton', '../app', '--repository=nope.json']),
     # Without a package: the project in the current directory installed, its self.version set to its version.
     case('without-package', ['create-project'], files=HERE),
+    # Without a package and without that project, Composer stops before it writes anything, also with --no-install;
+    # the same where COMPOSER names a file that isn't there, or composer.json is a directory. A COMPOSER that names
+    # a directory stops it with a message of its own.
+    case('without-package-no-composer-json', ['create-project']),
+    case('without-package-no-composer-json-no-install', ['create-project', '--no-install']),
+    case('without-package-composer-env-missing', ['create-project'], files=HERE, env={'COMPOSER': 'other.json'}),
+    case('without-package-composer-json-directory', ['create-project'], dirs=['run/composer.json']),
+    case('without-package-composer-env-directory', ['create-project'], files=HERE, dirs=['run/sub'],
+         env={'COMPOSER': 'sub'}),
     # --ask without a terminal asks nothing.
     case('ask-without-terminal', create('acme/skeleton', '--ask')),
     # Two repositories: the path one under its URL, and packagist.org turned off.

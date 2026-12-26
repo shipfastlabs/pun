@@ -1140,6 +1140,26 @@
     "Composer could not find a composer.json file in {dir}",
     "To initialize a project, please create a composer.json file. See https://getcomposer.org/basic-usage"
    ]
+  },
+  {
+   "name": "composer-json-directory",
+   "files": {
+    "composer.json/keep": ""
+   },
+   "executable": [],
+   "args": [
+    "exec",
+    "tool"
+   ],
+   "cwd": "",
+   "stderr_tail": false,
+   "exit": 1,
+   "stdout": "",
+   "stderr": "",
+   "message": [
+    "Composer could not find a composer.json file in {dir}",
+    "To initialize a project, please create a composer.json file. See https://getcomposer.org/basic-usage"
+   ]
   }
  ]
 }

@@ -129,8 +129,9 @@ CASES = [
     case('run-script-no-scripts', project(manifest={**ROOT_JSON, 'scripts': {'hi': 'echo hi', 'both': ['@hi', 'echo both']}}), ['run-script', 'hi', '--no-scripts']),
     # Composer's process timeout.
     case('timeout', project(bins={'vendor/bin/slow': SLOW}, manifest={**ROOT_JSON, 'config': {'process-timeout': 1}}), ['exec', 'slow']),
-    # No composer.json.
+    # No composer.json, or a directory by that name.
     case('no-composer-json', ({}, []), ['exec', 'tool']),
+    case('composer-json-directory', ({'composer.json/keep': ''}, []), ['exec', 'tool']),
 ]
 
 

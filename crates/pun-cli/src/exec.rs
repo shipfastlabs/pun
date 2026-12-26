@@ -164,21 +164,7 @@ pub(crate) fn run(a: &ExecArgs, globals: &Globals) -> Result<Exit> {
         })?,
         None => std::env::current_dir()?,
     };
-    // `Factory::createComposer`: the file `COMPOSER` names, else composer.json.
-    let file = pun_packages::paths::composer_file(&|k| pun_packages::env::var(k));
-    if !here.join(&file).exists() {
-        let message = if file == "composer.json" || file == "./composer.json" {
-            format!(
-                "Composer could not find a composer.json file in {}",
-                here.display()
-            )
-        } else {
-            format!("Composer could not find the config file: {file}")
-        };
-        bail!(
-            "{message}\nTo initialize a project, please create a composer.json file. See https://getcomposer.org/basic-usage"
-        );
-    }
+    crate::install::require_composer_file(&here)?;
     let project = crate::install::project(Some(&here), false)?;
     let dirs = pun_packages::install::dirs(&project.root.to_string_lossy(), &project.manifest);
     // `--ansi` wins over `--no-ansi`; else each of stdout and stderr is coloured on a terminal.

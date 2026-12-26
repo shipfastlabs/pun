@@ -51,7 +51,7 @@ It also takes the [options of every `pun composer` command](/docs/commands/compo
 - Runs the `post-create-project-cmd` scripts, also with `--no-install`.
 - Sets `COMPOSER_ROOT_VERSION` to the version installed.
 - Before `post-create-project-cmd`, sets each `self.version` constraint in the new `composer.json` to the project's version, as Composer does.
-- Without a package, does the same in the current directory: its project installed, its scripts run and its `self.version` constraints set.
+- Without a package, does the same in the current directory: its project installed, its scripts run and its `self.version` constraints set. Without a `composer.json` there (or the file `COMPOSER` names), it stops before writing anything, as Composer does.
 - Reads `COMPOSER_NO_DEV`, `COMPOSER_NO_AUDIT`, `COMPOSER_NO_BLOCKING`, `COMPOSER_NO_SECURITY_BLOCKING` and `COMPOSER_IGNORE_PLATFORM_REQ(S)` as its options, as Composer does.
 
 ## Limitations

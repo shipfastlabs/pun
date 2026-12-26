@@ -151,8 +151,10 @@ pub(crate) fn run(a: &CreateProjectArgs, globals: &Globals) -> Result<Exit> {
         };
         given = ask_directory(package)?;
     }
-    // `installProject` without a package: the project in the current directory, as it is.
+    // `installProject` without a package: the project in the current directory, as it is. Its
+    // `createComposerInstance` stops first where that directory has no composer.json, before anything is written.
     let Some(package) = &a.package else {
+        crate::install::require_composer_file(&cwd)?;
         return install_dependencies(a, install, &cwd, None, started);
     };
     let (name, version) = package_and_version(package, a.version.as_deref());
