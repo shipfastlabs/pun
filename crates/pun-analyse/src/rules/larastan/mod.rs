@@ -376,13 +376,20 @@ impl crate::AnalyseExtension for Larastan {
             &self.app,
         ));
         if self.switches.contains(LarastanSwitches::CHECK_CONFIG_TYPES) {
-            self.configs = Arc::new(crate::larastan::config::Configs::load(
+            let configs = crate::larastan::config::Configs::load(
                 &self.config_directories,
                 &self.root,
                 codebase,
-                self.switches
-                    .contains(LarastanSwitches::GENERALIZE_ENV_RETURN_TYPE),
-            ));
+                project.php_version.to_mago(),
+                &|known, contents, names| {
+                    let typing = Larastan {
+                        configs: known,
+                        ..self.clone()
+                    };
+                    crate::rules::return_types::registry(contents, names, &[&typing])
+                },
+            );
+            self.configs = Arc::new(configs);
         }
     }
 

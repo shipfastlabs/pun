@@ -76,10 +76,7 @@ pub(super) fn check<'arena>(c: &mut Checker<'_, 'arena>, call: &StaticMethodCall
         let default = c
             .type_of(default.value())
             .map_or(IsArray::Maybe, |t| union_is_array(t, true));
-        match types.first_mut() {
-            Some(t) => *t = default,
-            None => types.push(default),
-        }
+        types.push(default);
     }
     if types.iter().any(|t| *t != IsArray::No) {
         return;
@@ -136,15 +133,16 @@ impl Types {
             })
             .collect::<Option<Vec<_>>>()
             .unwrap_or_default();
-        let mut types = self.0.value_types(&keys).unwrap_or(Some(Vec::new()))?;
+        let mut types = if self.0.reads_itself(&keys, invocation.span().start.offset) {
+            Vec::new()
+        } else {
+            self.0.value_types(&keys).unwrap_or(Some(Vec::new()))?
+        };
         if invocation.argument_count() > 1 {
             let default = context.get_expression_type(argument(1)?)?;
             let default =
                 helpers::generalize(codebase, &helpers::call_callables(codebase, default));
-            match types.first_mut() {
-                Some(t) => *t = default,
-                None => types.push(default),
-            }
+            types.insert(0, default);
         }
         Some(types)
     }

@@ -141,30 +141,7 @@ tests/Type/data/model-collections-l13-4.php:20
 tests/Type/data/model-collections-l13-4.php:21
 tests/Type/data/model-collections-l13-4.php:22
 tests/Type/data/model-factories.php:116
-# new in Larastan 3.11+: config file resolution (nested and replaced config files, `config()` of a whole file) is not ported
-tests/Type/data/config-file-resolution.php:14
-tests/Type/data/config-file-resolution.php:17
-tests/Type/data/config-file-resolution.php:18
-tests/Type/data/config-file-resolution.php:19
-tests/Type/data/config-file-resolution.php:20
-tests/Type/data/config-file-resolution.php:21
-tests/Type/data/config-file-resolution.php:26
-tests/Type/data/config-file-resolution.php:29
-tests/Type/data/config-file-resolution.php:30
-tests/Type/data/config-file-resolution.php:33
-tests/Type/data/config-file-resolution.php:34
-tests/Type/data/config-file-scope.php:11
-tests/Type/data/config-file-scope.php:16
-tests/Type/data/config-file-scope.php:21
-tests/Type/data/config-file-scope.php:26
-tests/Type/data/config-file-scope.php:31
-tests/Type/data/config-file-scope.php:43
-tests/Type/data/config-file-scope.php:48
-tests/Type/data/config-file-scope.php:49
-tests/Type/data/config-helper-function.php:14
-tests/Type/data/config-helper-function.php:15
-tests/Type/data/config-helper-function.php:18
-tests/Type/data/config-repository-method.php:15
+# new in Larastan 3.11+: `env()` with a closure or null default, and `value()` of a callable, differ
 tests/Type/data/helpers.php:190
 tests/Type/data/helpers.php:191
 tests/Type/data/helpers.php:222

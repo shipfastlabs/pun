@@ -1,27 +1,25 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use mago_allocator::{Arena, LocalArena};
+use mago_analyzer::Analyzer;
+use mago_analyzer::analysis_result::AnalysisResult;
+use mago_analyzer::artifacts::AnalysisArtifacts;
+use mago_analyzer::plugin::PluginRegistry;
+use mago_analyzer::settings::Settings;
 use mago_codex::metadata::CodebaseMetadata;
+use mago_codex::reference::SymbolReferences;
 use mago_codex::ttype::atomic::TAtomic;
 use mago_codex::ttype::atomic::array::TArray;
 use mago_codex::ttype::atomic::array::key::ArrayKey;
-use mago_codex::ttype::atomic::array::keyed::KnownItems;
-use mago_codex::ttype::atomic::array::keyed::TKeyedArray;
-use mago_codex::ttype::atomic::array::list::TList;
 use mago_codex::ttype::atomic::callable::TCallable;
 use mago_codex::ttype::atomic::object::TObject;
-use mago_codex::ttype::atomic::scalar::TScalar;
-use mago_codex::ttype::atomic::scalar::class_like_string::TClassLikeString;
 use mago_codex::ttype::union::TUnion;
-use mago_codex::ttype::{
-    get_empty_keyed_array, get_false, get_literal_float, get_literal_int, get_literal_string,
-    get_null, get_true,
-};
-use mago_database::file::FileType;
+use mago_database::file::{File, FileType};
 use mago_names::ResolvedNames;
 use mago_names::resolver::NameResolver;
+use mago_names::scope::NamespaceScope;
 use mago_span::HasSpan;
 use mago_syntax::cst::*;
 use mago_syntax::parser::parse_file;
@@ -60,47 +58,81 @@ enum Value {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Configs {
-    files: BTreeMap<PathBuf, Option<Returned>>,
+    /// by config key: the path below the config directory, with dots for slashes
+    files: BTreeMap<String, Option<Returned>>,
+    /// the keys whose value Laravel merges from several files
+    merged: BTreeSet<String>,
     parsed: Arc<Mutex<BTreeMap<String, IsArray>>>,
+    /// while a config file is typed: its key and where its `return` starts
+    reading: Option<(String, u32)>,
 }
 
 impl Configs {
+    /// ConfigParser's config files, their returned values typed by the analyzer in the file's own scope. `registry`
+    /// gives the analyzer's providers, which read `config()` from the values handed to it.
     pub(crate) fn load(
         directories: &[String],
         root: &Path,
         codebase: &CodebaseMetadata,
-        generalize_env: bool,
+        version: mago_php_version::PHPVersion,
+        registry: &dyn Fn(Arc<Configs>, &[u8], &ResolvedNames) -> PluginRegistry,
     ) -> Configs {
-        let php = ["php".to_string()];
-        let mut paths: Vec<PathBuf> = directories
-            .iter()
-            .flat_map(|d| crate::php_files(Path::new(d), &php))
-            .collect();
+        let mut paths = files_by_key(&crate::laravel::resolve_directories(root, directories));
         if paths.is_empty() {
-            paths = crate::php_files(&root.join("config"), &php);
+            paths = files_by_key(&[root.join("config")]);
         }
-        let reader = Reader {
-            codebase,
-            generalize_env,
-        };
-        Configs {
-            files: paths
-                .into_iter()
-                .map(|p| {
-                    let returned = reader.returned(&p);
-                    (p, returned)
-                })
+        let mut configs = Configs {
+            merged: paths
+                .keys()
+                .flat_map(|k| k.match_indices('.').map(|(at, _)| k[..at].to_string()))
                 .collect(),
-            parsed: Default::default(),
+            ..Configs::default()
+        };
+        // the first pass types every file; the second types again those that call `config()`, from the first's values
+        for second in [false, true] {
+            let known = configs.clone();
+            for (key, path) in &paths {
+                let Ok(Some(file)) = read(path, FileType::Host) else {
+                    continue;
+                };
+                if second && !file.contents.windows(7).any(|w| w == b"config(") {
+                    continue;
+                }
+                let typing = Typing {
+                    codebase,
+                    version,
+                    registry,
+                    key,
+                    known: &known,
+                };
+                configs.files.insert(key.clone(), typing.returned(&file));
+            }
         }
+        configs
     }
 
-    fn file(&self, key: &str) -> Option<&Returned> {
-        let suffix = format!("{}.php", key.split('.').next().unwrap_or_default());
-        self.files
-            .iter()
-            .filter(|(p, _)| p.to_string_lossy().ends_with(&suffix))
-            .find_map(|(_, r)| r.as_ref())
+    /// ConfigParser::resolveConfigFile(): the file with the longest key that starts the requested one, and the rest of
+    /// the key. A key that Laravel merges from several files has no value to type.
+    fn file<'k>(&self, key: &'k str) -> Option<(&Returned, Vec<&'k str>)> {
+        if self.merged.contains(key) {
+            return None;
+        }
+        let parts: Vec<&str> = key.split('.').collect();
+        let (length, returned) = (1..=parts.len())
+            .rev()
+            .find_map(|n| Some((n, self.files.get(&parts[..n].join("."))?)))?;
+        Some((returned.as_ref()?, parts[length..].to_vec()))
+    }
+
+    /// A read of a config file's own values before its `return`, while it is typed (ConfigParser's recursion guard).
+    pub(crate) fn reads_itself(&self, keys: &[String], at: u32) -> bool {
+        self.reading.as_ref().is_some_and(|(own, returns)| {
+            at < *returns
+                && keys.iter().any(|k| {
+                    k.strip_prefix(own.as_str())
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+                })
+        })
     }
 
     pub(crate) fn types(&self, keys: &[String], scope: &dyn Scope) -> Option<Vec<IsArray>> {
@@ -111,8 +143,8 @@ impl Configs {
                 types.push(*ty);
                 continue;
             }
-            let parts: Vec<&str> = key.split('.').skip(1).collect();
-            types.extend(match self.file(key)? {
+            let (returned, parts) = self.file(key)?;
+            types.extend(match returned {
                 Returned::Doc(node, _) => {
                     let ty = doc_type(node, &parts, scope);
                     parsed.insert(key.clone(), ty);
@@ -135,8 +167,8 @@ impl Configs {
     pub(crate) fn value_types(&self, keys: &[String]) -> Option<Option<Vec<TUnion>>> {
         let mut types = Vec::new();
         for key in keys {
-            let parts: Vec<&str> = key.split('.').skip(1).collect();
-            let ty = match self.file(key)? {
+            let (returned, parts) = self.file(key)?;
+            let ty = match returned {
                 Returned::Doc(_, ty) => {
                     let Some(mut ty) = ty.clone() else {
                         return Some(None);
@@ -190,23 +222,42 @@ fn offset(ty: &TUnion, part: &str) -> Option<TUnion> {
     }
 }
 
+/// The item at the key's remaining parts; the last item with a key wins, and only a literal array has keys below it.
 fn lookup<'i>(items: &'i [Item], parts: &[&str]) -> Option<&'i Item> {
-    let mut items = items;
+    let mut items = Some(items);
     let mut found = None;
     for part in parts {
-        let current = items;
-        for item in current {
-            let key = item.key.as_ref()?;
-            if key.as_deref() != Some(*part) {
-                continue;
+        found = None;
+        for item in items? {
+            if item.key.as_ref()?.as_deref() == Some(*part) {
+                found = Some(item);
             }
-            if let Value::Array(nested) = &item.value {
-                items = nested;
-            }
-            found = Some(item);
         }
+        items = match &found?.value {
+            Value::Array(nested) => Some(nested.as_slice()),
+            Value::Other(_) => None,
+        };
     }
     found
+}
+
+/// The PHP files below the config directories by their config key; the first directory with a key wins.
+fn files_by_key(directories: &[PathBuf]) -> BTreeMap<String, PathBuf> {
+    let php = ["php".to_string()];
+    let mut files = BTreeMap::new();
+    for directory in directories {
+        for path in crate::php_files(directory, &php) {
+            let Ok(relative) = path.strip_prefix(directory) else {
+                continue;
+            };
+            let key = relative
+                .with_extension("")
+                .to_string_lossy()
+                .replace(['/', '\\'], ".");
+            files.entry(key).or_insert(path);
+        }
+    }
+    files
 }
 
 fn doc_type(node: &Node, parts: &[&str], scope: &dyn Scope) -> IsArray {
@@ -272,60 +323,96 @@ fn doc_shape(node: &Node, scope: &dyn Scope) -> Type {
     .create()
 }
 
-struct Reader<'c> {
-    codebase: &'c CodebaseMetadata,
-    generalize_env: bool,
+struct Typing<'a> {
+    codebase: &'a CodebaseMetadata,
+    version: mago_php_version::PHPVersion,
+    registry: &'a dyn Fn(Arc<Configs>, &[u8], &ResolvedNames) -> PluginRegistry,
+    key: &'a str,
+    known: &'a Configs,
 }
 
-impl Reader<'_> {
-    fn returned(&self, path: &Path) -> Option<Returned> {
-        let file = read(path, FileType::Host).ok()??;
+impl Typing<'_> {
+    fn returned(&self, file: &File) -> Option<Returned> {
         let arena = LocalArena::new();
-        let program = parse_file(&arena, &file);
+        let program = parse_file(&arena, file);
         if program.has_errors() {
             return None;
         }
         let names = NameResolver::new(&arena).resolve(program);
-        let mut first = FirstReturn(None);
-        first.walk_program(program, &mut ());
-        let r = first.0?;
+        let r = only_return(program)?;
+        let start = r.span().start.offset;
         let comments = crate::rules::Comments::of(&file.contents, true);
-        if let Some((_, entry)) =
-            comments.doc_before(&file.contents, r.span().start.offset as usize)
+        if let Some((_, entry)) = comments.doc_before(&file.contents, start as usize)
             && let Some((_, ty)) = entry
                 .tags
                 .iter()
                 .find(|(tag, _)| tag == "@return" || tag == "@phpstan-return")
             && let Ok((node, end)) = phpdoc::parse_prefix(ty)
         {
-            return Some(Returned::Doc(
-                node,
-                type_from_text(ty.get(..end).unwrap_or(ty)),
-            ));
+            let scopes = crate::rules::FileScopes::of(program);
+            let mut union = type_in_scope(ty.get(..end).unwrap_or(ty), scopes.at(start), None);
+            if let Some(union) = &mut union {
+                mago_codex::ttype::union::populate_union_type(
+                    union,
+                    &self.codebase.symbols,
+                    None,
+                    &mut SymbolReferences::new(),
+                    false,
+                );
+            }
+            return Some(Returned::Doc(node, union.filter(is_known)));
         }
-        Some(match r.value {
-            Some(Expression::Array(a)) => Returned::Array(
-                self.items(&a.elements, &names),
-                self.array_type(&a.elements, &names),
-            ),
-            Some(Expression::LegacyArray(a)) => Returned::Array(
-                self.items(&a.elements, &names),
-                self.array_type(&a.elements, &names),
-            ),
-            _ => Returned::Other,
-        })
+        let elements = match r.value {
+            Some(Expression::Array(a)) => &a.elements,
+            Some(Expression::LegacyArray(a)) => &a.elements,
+            _ => return Some(Returned::Other),
+        };
+        let mut known = self.known.clone();
+        known.parsed = Default::default();
+        known.reading = Some((self.key.to_string(), start));
+        let registry = (self.registry)(Arc::new(known), &file.contents, &names);
+        let analyzer = Analyzer::new(
+            &arena,
+            file,
+            &names,
+            self.codebase,
+            &registry,
+            Settings::new(self.version),
+        );
+        let mut result = AnalysisResult::new(SymbolReferences::new());
+        let artifacts = crate::mago::contained("analyser of a config file", file, || {
+            analyzer.analyze_with_artifacts(program, &mut result)
+        })?
+        .ok()?;
+        Some(Returned::Array(
+            self.items(elements, &names, &artifacts),
+            r.value
+                .and_then(|value| artifacts.get_expression_type(value).cloned()),
+        ))
     }
 
     fn items(
         &self,
         elements: &TokenSeparatedSequence<ArrayElement>,
         names: &ResolvedNames,
+        artifacts: &AnalysisArtifacts,
     ) -> Vec<Item> {
+        let item = |key, value: &Expression| Item {
+            key,
+            value: match value {
+                Expression::Array(a) => Value::Array(self.items(&a.elements, names, artifacts)),
+                Expression::LegacyArray(a) => {
+                    Value::Array(self.items(&a.elements, names, artifacts))
+                }
+                e => Value::Other(is_array(e, names, self.codebase)),
+            },
+            ty: artifacts.get_expression_type(value).cloned(),
+        };
         elements
             .iter()
             .map(|e| match e {
-                ArrayElement::KeyValue(kv) => Item {
-                    key: match kv.key {
+                ArrayElement::KeyValue(kv) => item(
+                    match kv.key {
                         Expression::Literal(Literal::String(s)) => Some(Some(
                             String::from_utf8_lossy(s.value.unwrap_or_default()).into_owned(),
                         )),
@@ -338,14 +425,9 @@ impl Reader<'_> {
                         Expression::MagicConstant(_) | Expression::CompositeString(_) => Some(None),
                         _ => None,
                     },
-                    value: self.value(kv.value, names),
-                    ty: self.type_of(kv.value, names),
-                },
-                ArrayElement::Value(v) => Item {
-                    key: None,
-                    value: self.value(v.value, names),
-                    ty: self.type_of(v.value, names),
-                },
+                    kv.value,
+                ),
+                ArrayElement::Value(v) => item(None, v.value),
                 _ => Item {
                     key: None,
                     value: Value::Other(IsArray::Maybe),
@@ -354,192 +436,58 @@ impl Reader<'_> {
             })
             .collect()
     }
-
-    fn value(&self, e: &Expression, names: &ResolvedNames) -> Value {
-        match e {
-            Expression::Array(a) => Value::Array(self.items(&a.elements, names)),
-            Expression::LegacyArray(a) => Value::Array(self.items(&a.elements, names)),
-            e => Value::Other(is_array(e, names, self.codebase)),
-        }
-    }
-
-    fn type_of(&self, e: &Expression, names: &ResolvedNames) -> Option<TUnion> {
-        Some(match e {
-            Expression::Parenthesized(p) => return self.type_of(p.expression, names),
-            Expression::Literal(Literal::String(s)) => {
-                let value = s.value?;
-                get_literal_string(mago_word::word(value))
-            }
-            Expression::Literal(Literal::Integer(i)) => match i.value {
-                Some(value) if i64::try_from(value).is_ok() => get_literal_int(value as i64),
-                _ => return None,
-            },
-            Expression::Literal(Literal::Float(f)) => get_literal_float(*f.value),
-            Expression::Literal(Literal::True(_)) => get_true(),
-            Expression::Literal(Literal::False(_)) => get_false(),
-            Expression::Literal(Literal::Null(_)) => get_null(),
-            Expression::Array(a) => return self.array_type(&a.elements, names),
-            Expression::LegacyArray(a) => return self.array_type(&a.elements, names),
-            Expression::Access(Access::ClassConstant(c)) => match (&c.class, &c.constant) {
-                (Expression::Identifier(class), ClassLikeConstantSelector::Identifier(i))
-                    if i.value.eq_ignore_ascii_case(b"class") =>
-                {
-                    let name = names.get(&class.span());
-                    if [&b"self"[..], b"static", b"parent"]
-                        .iter()
-                        .any(|n| name.eq_ignore_ascii_case(n))
-                    {
-                        return None;
-                    }
-                    TUnion::from_atomic(TAtomic::Scalar(TScalar::ClassLikeString(
-                        TClassLikeString::Literal {
-                            value: mago_word::word(name),
-                        },
-                    )))
-                }
-                _ => return None,
-            },
-            Expression::Call(Call::Function(f)) => {
-                let Expression::Identifier(id) = f.function else {
-                    return None;
-                };
-                let name = names.get(&id.span());
-                let short = name.rsplit(|b| *b == b'\\').next().unwrap_or(name);
-                let arguments = &f.argument_list.arguments;
-                if short.eq_ignore_ascii_case(b"env") {
-                    if arguments
-                        .iter()
-                        .any(|a| !matches!(a, Argument::Positional(_)))
-                    {
-                        return None;
-                    }
-                    let default = match arguments.get(1) {
-                        Some(d) => self.type_of(d.value(), names)?,
-                        None => get_null(),
-                    };
-                    if self.generalize_env && arguments.len() >= 2 {
-                        return generalize(&default);
-                    }
-                    let mut types = vec![
-                        TAtomic::Scalar(TScalar::bool()),
-                        TAtomic::Scalar(TScalar::string()),
-                    ];
-                    types.extend(default.types.iter().cloned());
-                    return Some(TUnion::from_vec(mago_codex::ttype::combiner::combine(
-                        types,
-                        self.codebase,
-                        Default::default(),
-                    )));
-                }
-                let function = self
-                    .codebase
-                    .get_function(name)
-                    .or_else(|| self.codebase.get_function(short))?;
-                if !function.template_types.is_empty() {
-                    return None;
-                }
-                function.return_type_metadata.as_ref()?.type_union.clone()
-            }
-            _ => return None,
-        })
-    }
-
-    fn array_type(
-        &self,
-        elements: &TokenSeparatedSequence<ArrayElement>,
-        names: &ResolvedNames,
-    ) -> Option<TUnion> {
-        let mut items = KnownItems::default();
-        let mut next = 0i64;
-        for element in elements {
-            let (key, value) = match element {
-                ArrayElement::KeyValue(item) => {
-                    let key = match item.key {
-                        Expression::Literal(Literal::Integer(i)) => {
-                            ArrayKey::Integer(i64::try_from(i.value?).ok()?)
-                        }
-                        Expression::Literal(Literal::String(s)) => {
-                            let value = s.value?;
-                            match std::str::from_utf8(value)
-                                .ok()
-                                .and_then(|v| v.parse::<i64>().ok())
-                            {
-                                Some(i) if i.to_string().as_bytes() == value => {
-                                    ArrayKey::Integer(i)
-                                }
-                                _ => ArrayKey::String(mago_word::word(value)),
-                            }
-                        }
-                        _ => return None,
-                    };
-                    (key, item.value)
-                }
-                ArrayElement::Value(item) => (ArrayKey::Integer(next), item.value),
-                _ => return None,
-            };
-            if let ArrayKey::Integer(index) = key {
-                next = next.max(index.checked_add(1)?);
-            }
-            items.insert(key, (false, self.type_of(value, names)?));
-        }
-        if items.is_empty() {
-            return Some(get_empty_keyed_array());
-        }
-        if items
-            .keys()
-            .enumerate()
-            .all(|(index, key)| *key == ArrayKey::Integer(index as i64))
-        {
-            return Some(TUnion::from_atomic(TAtomic::Array(TArray::List(
-                TList::from_known_elements(
-                    items
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, (_, item))| (index, item))
-                        .collect(),
-                ),
-            ))));
-        }
-        Some(TUnion::from_atomic(TAtomic::Array(TArray::Keyed(
-            TKeyedArray::new()
-                .with_known_items(items)
-                .with_non_empty(true),
-        ))))
-    }
 }
 
-fn generalize(t: &TUnion) -> Option<TUnion> {
-    let types: Option<Vec<TAtomic>> = t
-        .types
-        .iter()
-        .map(|a| match a {
-            TAtomic::Scalar(TScalar::Integer(_)) => Some(TAtomic::Scalar(TScalar::int())),
-            TAtomic::Scalar(TScalar::String(_)) => Some(TAtomic::Scalar(TScalar::string())),
-            TAtomic::Scalar(TScalar::Float(_)) => Some(TAtomic::Scalar(TScalar::float())),
-            TAtomic::Scalar(TScalar::Bool(_)) => Some(TAtomic::Scalar(TScalar::bool())),
-            TAtomic::Null => Some(TAtomic::Null),
-            _ => None,
-        })
-        .collect();
-    let mut types = types?;
-    types.dedup();
-    Some(TUnion::from_vec(types))
+/// ConfigParser::parseConfigFile(): the file's one `return` outside function bodies, which must be a statement of the
+/// file or of its one namespace.
+fn only_return<'ast, 'arena>(program: &'ast Program<'arena>) -> Option<&'ast Return<'arena>> {
+    let mut found = Returns::default();
+    found.walk_program(program, &mut ());
+    let mut returns = found.returns.iter().filter(|r| {
+        let at = r.span().start.offset;
+        !found
+            .bodies
+            .iter()
+            .any(|b| b.start.offset <= at && at < b.end.offset)
+    });
+    let only = *returns.next()?;
+    let mut namespaces = 0;
+    let mut top = false;
+    for statement in &program.statements {
+        let statements = match statement {
+            Statement::Namespace(n) => {
+                namespaces += 1;
+                n.statements().as_slice()
+            }
+            s => std::slice::from_ref(s),
+        };
+        top |= statements
+            .iter()
+            .any(|s| matches!(s, Statement::Return(r) if r.span() == only.span()));
+    }
+    (returns.next().is_none() && namespaces < 2 && top).then_some(only)
+}
+
+fn is_known(t: &TUnion) -> bool {
+    t.types.iter().all(|a| {
+        !matches!(
+            a,
+            TAtomic::GenericParameter(_) | TAtomic::Alias(_) | TAtomic::Reference(_)
+        )
+    })
 }
 
 pub(crate) fn type_from_text(ty: &[u8]) -> Option<TUnion> {
-    type_from_text_in(ty, None).filter(|t| {
-        t.types.iter().all(|a| {
-            !matches!(
-                a,
-                TAtomic::GenericParameter(_) | TAtomic::Alias(_) | TAtomic::Reference(_)
-            )
-        })
-    })
+    type_from_text_in(ty, None).filter(is_known)
 }
 
 /// The type text as Mago reads a PHPDoc type: a class name stays a symbol reference, and `self` and `static` name
 /// `class` (`static` marked static) when it is given.
 pub(crate) fn type_from_text_in(ty: &[u8], class: Option<&str>) -> Option<TUnion> {
+    type_in_scope(ty, &NamespaceScope::default(), class)
+}
+
+fn type_in_scope(ty: &[u8], scope: &NamespaceScope, class: Option<&str>) -> Option<TUnion> {
     let arena = LocalArena::new();
     let content = arena.alloc_slice_copy(ty);
     let span = mago_span::Span::new(
@@ -550,18 +498,34 @@ pub(crate) fn type_from_text_in(ty: &[u8], class: Option<&str>) -> Option<TUnion
     let parsed = mago_phpdoc_syntax::parser::parse_type(&arena, content, span).ok()?;
     mago_codex::ttype::builder::get_union_from_type(
         &parsed,
-        &mago_names::scope::NamespaceScope::default(),
+        scope,
         &mago_codex::ttype::resolution::TypeResolutionContext::new(),
         class.map(mago_word::word),
     )
     .ok()
 }
 
-struct FirstReturn<'ast, 'arena>(Option<&'ast Return<'arena>>);
+#[derive(Default)]
+struct Returns<'ast, 'arena> {
+    returns: Vec<&'ast Return<'arena>>,
+    bodies: Vec<mago_span::Span>,
+}
 
-impl<'ast, 'arena> MutWalker<'ast, 'arena, ()> for FirstReturn<'ast, 'arena> {
+impl<'ast, 'arena> MutWalker<'ast, 'arena, ()> for Returns<'ast, 'arena> {
     fn walk_in_return(&mut self, r: &'ast Return<'arena>, (): &mut ()) {
-        self.0.get_or_insert(r);
+        self.returns.push(r);
+    }
+
+    fn walk_in_function(&mut self, f: &'ast Function<'arena>, (): &mut ()) {
+        self.bodies.push(f.span());
+    }
+
+    fn walk_in_closure(&mut self, f: &'ast Closure<'arena>, (): &mut ()) {
+        self.bodies.push(f.span());
+    }
+
+    fn walk_in_method(&mut self, m: &'ast Method<'arena>, (): &mut ()) {
+        self.bodies.push(m.span());
     }
 }
 

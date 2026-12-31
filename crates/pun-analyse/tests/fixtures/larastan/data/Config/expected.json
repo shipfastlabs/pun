@@ -1,5 +1,5 @@
 {
-    "how": "PHPStan 2.2.7 + Larastan 3.10.0 at level 0 with checkConfigTypes, on ConfigCases.php copied to app/Pun of a pinkary checkout and config/ added to its config directory",
+    "how": "PHPStan 2.3.5 + Larastan 3.14.0 at level 5 with checkConfigTypes, on ConfigCases.php in Larastan's checkout with config/ as its only config directory",
     "errors": [
         {
             "file": "ConfigCases.php",
@@ -75,6 +75,18 @@
         },
         {
             "file": "ConfigCases.php",
+            "line": 27,
+            "identifier": "larastan.configCollection",
+            "message": "Config key 'pun.nested.top' is not an array."
+        },
+        {
+            "file": "ConfigCases.php",
+            "line": 28,
+            "identifier": "larastan.configCollection",
+            "message": "Config key 'pun.nested.missing' is not an array."
+        },
+        {
+            "file": "ConfigCases.php",
             "line": 29,
             "identifier": "larastan.configCollection",
             "message": "Config key 'pun.string.deeper' is not an array."
@@ -126,12 +138,6 @@
             "line": 39,
             "identifier": "larastan.configCollection",
             "message": "Config key 'puncall.a' is not an array."
-        },
-        {
-            "file": "ConfigCases.php",
-            "line": 41,
-            "identifier": "larastan.configCollection",
-            "message": "Config key 'pun.list' is not an array."
         },
         {
             "file": "ConfigCases.php",

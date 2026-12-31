@@ -3,6 +3,7 @@
 //! exactly PHPStan's. Pun knows Laravel through tests/fixtures/larastan/stubs.php. Cases that still differ are
 //! listed in tests/fixtures/larastan/gaps.txt, and the list must be exact (a fixed case has to leave it). The app root
 //! is tests/fixtures/larastan/application, with the migrations of Larastan's test application.
+//! data/Config/expected.json is from Larastan 3.14.0, which types `config()` otherwise than 3.10.0 did.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
