@@ -138,6 +138,14 @@ fn factory_class(
             method,
             None,
         );
+        // a nullable or other non-object member leaves PHPStan no class name (getObjectClassReflections())
+        if returned
+            .iter()
+            .flat_map(|t| t.types.iter())
+            .any(|t| !matches!(t, TAtomic::Object(_) | TAtomic::GenericParameter(_)))
+        {
+            return None;
+        }
         let classes: Vec<_> = returned
             .iter()
             .flat_map(|t| t.types.iter())

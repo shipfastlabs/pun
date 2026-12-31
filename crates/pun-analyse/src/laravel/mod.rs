@@ -1,3 +1,4 @@
+mod attributes;
 mod collections;
 mod inflector;
 mod schema;
@@ -29,6 +30,7 @@ use mago_word::Word;
 
 use crate::Project;
 use crate::codebase::read;
+pub(crate) use attributes::use_eloquent_builder;
 pub(crate) use collections::{
     collection_class, collection_of, proxied_member, proxy_result, references_collection,
     replace_collections,

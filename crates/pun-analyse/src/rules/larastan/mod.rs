@@ -1057,8 +1057,13 @@ fn type_node(
             let collections = t
                 .object_class_names()
                 .iter()
-                .map(|m| {
-                    let n = object(&crate::laravel::collection_class(codebase, m.as_bytes()))?;
+                .flat_map(|m| {
+                    crate::laravel::collection_class(codebase, m.as_bytes())
+                        .types
+                        .into_owned()
+                })
+                .map(|t| {
+                    let n = object(&t)?;
                     let args = n
                         .type_parameters
                         .iter()

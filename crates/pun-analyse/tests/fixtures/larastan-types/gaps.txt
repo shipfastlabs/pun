@@ -30,8 +30,6 @@ tests/Type/data/eager-loading-callbacks.php:39
 tests/Type/data/eager-loading-callbacks.php:42
 tests/Type/data/eager-loading-callbacks.php:47
 tests/Type/data/eager-loading-callbacks.php:126
-tests/Type/data/eloquent-builder-l12-19.php:45
-tests/Type/data/eloquent-builder-l12-19.php:46
 tests/Type/data/eloquent-where.php:27
 tests/Type/data/model-l11-42.php
 tests/Type/data/model-l11-42.php:165
@@ -113,34 +111,6 @@ tests/Type/data/model-serialization.php:263
 tests/Type/data/model-serialization.php:264
 tests/Type/data/model-serialization.php:277
 tests/Type/data/model-serialization.php:301
-# new in Larastan 3.13+: `#[UseEloquentBuilder]` and `#[CollectedBy]` read from traits and parent classes (Laravel 13.31+), and
-# factories of child models, are not ported
-tests/Type/data/bug-2057.php:100
-tests/Type/data/bug-2057.php:101
-tests/Type/data/bug-2057.php:102
-tests/Type/data/bug-2057.php:103
-tests/Type/data/bug-2057.php:105
-tests/Type/data/bug-2057.php:106
-tests/Type/data/bug-2057.php:108
-tests/Type/data/bug-2057.php:109
-tests/Type/data/eloquent-builder-l13-31.php:12
-tests/Type/data/eloquent-builder-l13-31.php:13
-tests/Type/data/eloquent-builder-l13-31.php:14
-tests/Type/data/eloquent-builder-l13-31.php:17
-tests/Type/data/eloquent-builder-l13-31.php:18
-tests/Type/data/eloquent-builder-l13-31.php:19
-tests/Type/data/model-collections-l11-28.php:17
-tests/Type/data/model-collections-l11-28.php:18
-tests/Type/data/model-collections-l13-4.php:13
-tests/Type/data/model-collections-l13-4.php:14
-tests/Type/data/model-collections-l13-4.php:15
-tests/Type/data/model-collections-l13-4.php:17
-tests/Type/data/model-collections-l13-4.php:18
-tests/Type/data/model-collections-l13-4.php:19
-tests/Type/data/model-collections-l13-4.php:20
-tests/Type/data/model-collections-l13-4.php:21
-tests/Type/data/model-collections-l13-4.php:22
-tests/Type/data/model-factories.php:116
 # new in Larastan 3.11+: config file resolution (nested and replaced config files, `config()` of a whole file) is not ported
 tests/Type/data/config-file-resolution.php:14
 tests/Type/data/config-file-resolution.php:17

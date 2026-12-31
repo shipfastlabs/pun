@@ -27,8 +27,6 @@ const PROXY: &[u8] = b"Illuminate\\Support\\HigherOrderCollectionProxy";
 const RELATION: &[u8] = b"Illuminate\\Database\\Eloquent\\Relations\\Relation";
 const TAP_PROXY: &[u8] = b"Illuminate\\Support\\HigherOrderTapProxy";
 const SCOPE: &[u8] = b"Illuminate\\Database\\Eloquent\\Attributes\\Scope";
-const USE_ELOQUENT_BUILDER: &[u8] =
-    b"Illuminate\\Database\\Eloquent\\Attributes\\UseEloquentBuilder";
 const SOFT_DELETES: &[u8] = b"Illuminate\\Database\\Eloquent\\SoftDeletes";
 
 const PASSTHRU: &[&str] = &[
@@ -711,8 +709,6 @@ fn hidden_scope(context: &ProviderContext<'_, '_, '_>, class: &[u8], method: &[u
 }
 
 pub(crate) fn builder_name(codebase: &CodebaseMetadata, model: &[u8]) -> mago_word::Word {
-    use mago_codex::ttype::atomic::scalar::TScalar;
-    use mago_codex::ttype::atomic::scalar::class_like_string::TClassLikeString;
     let original = |name: mago_word::Word| {
         codebase
             .get_class_like(name.as_bytes())
@@ -722,20 +718,13 @@ pub(crate) fn builder_name(codebase: &CodebaseMetadata, model: &[u8]) -> mago_wo
     let Some(declaring) = codebase.get_declaring_method_class(model, b"newEloquentBuilder") else {
         return builder;
     };
+    // like Model::newEloquentBuilder(), ignore a class that is not an Eloquent builder
     if declaring.as_bytes().eq_ignore_ascii_case(MODEL)
-        && let Some(k) = codebase.get_class_like(model)
-        && let Some(attribute) = k
-            .attributes
-            .iter()
-            .find(|a| a.name.as_bytes().eq_ignore_ascii_case(USE_ELOQUENT_BUILDER))
-        && let Some(TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::Literal { value }))) =
-            attribute
-                .arguments
-                .first()
-                .and_then(|a| a.value_type.as_ref())
-                .and_then(|t| t.types.first())
+        && let Some(class) = crate::laravel::use_eloquent_builder(codebase, model)
+        && (class.as_bytes().eq_ignore_ascii_case(BUILDER)
+            || codebase.is_instance_of(class.as_bytes(), BUILDER))
     {
-        return original(*value);
+        return original(class);
     }
     let Some(returned) = codebase
         .get_declaring_method(model, b"newEloquentBuilder")
@@ -1121,9 +1110,10 @@ fn own_collection(
                 ty.types.iter().cloned().map(whole).collect(),
             ));
         }
-        return Some(TUnion::from_atomic(whole(
-            crate::laravel::collection_class(codebase, models[0].as_bytes()),
-        )));
+        let collection = crate::laravel::collection_class(codebase, models[0].as_bytes());
+        return Some(TUnion::from_vec(
+            collection.types.iter().cloned().map(whole).collect(),
+        ));
     }
     if is(RELATION) {
         if models(template(RELATION, "TRelatedModel")).is_empty() {
@@ -1159,16 +1149,18 @@ fn own_collection(
             }
             _ => None,
         };
-        let collection = match (collection, whole) {
+        let collect = |collection: TAtomic| match (collection, &whole) {
             (TAtomic::Object(TObject::Named(mut c)), Some(whole)) => {
                 if let Some(value) = c.type_parameters.as_mut().and_then(|p| p.last_mut()) {
-                    *value = TUnion::from_atomic(whole);
+                    *value = TUnion::from_atomic(whole.clone());
                 }
                 TAtomic::Object(TObject::Named(c))
             }
             (c, _) => c,
         };
-        return Some(TUnion::from_atomic(collection));
+        return Some(TUnion::from_vec(
+            collection.types.iter().cloned().map(collect).collect(),
+        ));
     }
     None
 }
