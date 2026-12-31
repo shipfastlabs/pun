@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use indexmap::IndexMap;
+
 use mago_codex::metadata::CodebaseMetadata;
 use mago_names::ResolvedNames;
 use mago_span::HasSpan;
@@ -20,7 +22,8 @@ pub(super) struct Column {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Table {
-    pub columns: HashMap<String, Column>,
+    /// In the order the migrations add them, as PHPStan lists a model's properties.
+    pub columns: IndexMap<String, Column>,
 }
 
 impl Table {
@@ -43,13 +46,13 @@ impl Table {
     }
 
     fn rename_column(&mut self, old: &str, new: &str) {
-        if let Some(c) = self.columns.remove(old) {
+        if let Some(c) = self.columns.shift_remove(old) {
             self.columns.insert(new.to_string(), c);
         }
     }
 
     fn drop_column(&mut self, name: &str) {
-        self.columns.remove(name);
+        self.columns.shift_remove(name);
     }
 }
 

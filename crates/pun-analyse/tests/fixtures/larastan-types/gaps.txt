@@ -82,37 +82,6 @@ tests/Type/data/arr-get-pull.php:149
 tests/Type/data/arr-get-pull.php:153
 tests/Type/data/arr-get-pull.php:160
 tests/Type/data/arr-map.php:25
-# new in Larastan 3.12+: ModelSerializationDynamicMethodReturnTypeExtension (`toArray()`/`attributesToArray()` shapes) is not ported
-tests/Type/data/model-serialization-l13.php:45
-tests/Type/data/model-serialization-l13.php:46
-tests/Type/data/model-serialization-l13.php:47
-tests/Type/data/model-serialization.php
-tests/Type/data/model-serialization.php:27
-tests/Type/data/model-serialization.php:28
-tests/Type/data/model-serialization.php:146
-tests/Type/data/model-serialization.php:148
-tests/Type/data/model-serialization.php:149
-tests/Type/data/model-serialization.php:150
-tests/Type/data/model-serialization.php:151
-tests/Type/data/model-serialization.php:152
-tests/Type/data/model-serialization.php:153
-tests/Type/data/model-serialization.php:154
-tests/Type/data/model-serialization.php:155
-tests/Type/data/model-serialization.php:159
-tests/Type/data/model-serialization.php:160
-tests/Type/data/model-serialization.php:164
-tests/Type/data/model-serialization.php:167
-tests/Type/data/model-serialization.php:183
-tests/Type/data/model-serialization.php:184
-tests/Type/data/model-serialization.php:248
-tests/Type/data/model-serialization.php:259
-tests/Type/data/model-serialization.php:260
-tests/Type/data/model-serialization.php:261
-tests/Type/data/model-serialization.php:262
-tests/Type/data/model-serialization.php:263
-tests/Type/data/model-serialization.php:264
-tests/Type/data/model-serialization.php:277
-tests/Type/data/model-serialization.php:301
 # new in Larastan 3.13+: `#[UseEloquentBuilder]` and `#[CollectedBy]` read from traits and parent classes (Laravel 13.31+), and
 # factories of child models, are not ported
 tests/Type/data/bug-2057.php:100

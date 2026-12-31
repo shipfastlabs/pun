@@ -156,6 +156,23 @@ struct ModelSource {
     timestamps: Option<bool>,
     casts: Vec<(String, String)>,
     casts_method: Vec<(String, String)>,
+    /// `$appends`, `$hidden` and `$visible` defaults, and the `#[Appends]`, `#[Hidden]`, `#[Visible]` attributes
+    defaults: [Option<Vec<String>>; 3],
+    attributes: [Option<Vec<String>>; 3],
+}
+
+/// The attribute names of `ModelSource::defaults` and `attributes`, in their order.
+const SERIALIZATION_ATTRIBUTES: [&str; 3] = ["Appends", "Hidden", "Visible"];
+
+/// What ModelSerializationDynamicMethodReturnTypeExtension reads of a model: its columns in order, and its configured
+/// `appends`, `hidden`, `visible` and casts.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Serialization {
+    pub columns: Vec<String>,
+    pub appends: Vec<String>,
+    pub hidden: Vec<String>,
+    pub visible: Vec<String>,
+    pub casts: HashMap<String, String>,
 }
 
 #[derive(Default)]
@@ -195,6 +212,23 @@ fn constant_string(names: &ResolvedNames, e: &Expression) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// The string values of an array literal.
+fn string_list(names: &ResolvedNames, e: &Expression) -> Vec<String> {
+    let elements = match e {
+        Expression::Array(a) => &a.elements,
+        Expression::LegacyArray(a) => &a.elements,
+        _ => return Vec::new(),
+    };
+    elements
+        .iter()
+        .filter_map(|el| match el {
+            ArrayElement::KeyValue(kv) => constant_string(names, kv.value),
+            ArrayElement::Value(v) => constant_string(names, v.value),
+            _ => None,
+        })
+        .collect()
 }
 
 fn string_pairs(names: &ResolvedNames, e: &Expression) -> Vec<(String, String)> {
@@ -254,6 +288,15 @@ impl<'ast, 'arena> MutWalker<'ast, 'arena, ()> for Collector<'_, '_, 'arena> {
                             b"$incrementing" => model.incrementing = bool,
                             b"$timestamps" => model.timestamps = bool,
                             b"$casts" => model.casts = string_pairs(self.names, item.value),
+                            b"$appends" => {
+                                model.defaults[0] = Some(string_list(self.names, item.value));
+                            }
+                            b"$hidden" => {
+                                model.defaults[1] = Some(string_list(self.names, item.value));
+                            }
+                            b"$visible" => {
+                                model.defaults[2] = Some(string_list(self.names, item.value));
+                            }
                             _ => {}
                         }
                     }
@@ -269,6 +312,41 @@ impl<'ast, 'arena> MutWalker<'ast, 'arena, ()> for Collector<'_, '_, 'arena> {
                 }
                 _ => {}
             }
+        }
+        for attribute in class
+            .attribute_lists
+            .iter()
+            .flat_map(|list| list.attributes.iter())
+        {
+            let attribute_name = self.names.get(&attribute.name.span());
+            let Some(slot) = SERIALIZATION_ATTRIBUTES.iter().position(|a| {
+                attribute_name.eq_ignore_ascii_case(
+                    format!("Illuminate\\Database\\Eloquent\\Attributes\\{a}").as_bytes(),
+                )
+            }) else {
+                continue;
+            };
+            // the first argument when it is an array of names, else every argument
+            let arguments: Vec<&Expression> = attribute
+                .argument_list
+                .iter()
+                .flat_map(|a| a.arguments.iter())
+                .filter_map(|argument| match argument {
+                    PartialArgument::Positional(a) => Some(a.value),
+                    PartialArgument::Named(a) => Some(a.value),
+                    _ => None,
+                })
+                .collect();
+            let names = match arguments.first() {
+                Some(first @ (Expression::Array(_) | Expression::LegacyArray(_))) => {
+                    string_list(self.names, first)
+                }
+                _ => arguments
+                    .iter()
+                    .filter_map(|a| constant_string(self.names, a))
+                    .collect(),
+            };
+            model.attributes[slot].get_or_insert(names);
         }
         // Laravel 13's `#[Table]` (Model::initializeModelAttributes()): its name, key, key type, incrementing and
         // timestamps apply where the class itself doesn't declare the property; a parent's attribute is the parent's
@@ -550,6 +628,7 @@ pub(crate) fn database_properties(
 ) -> (
     HashMap<String, std::collections::HashSet<String>>,
     HashMap<String, std::collections::HashSet<String>>,
+    HashMap<String, Serialization>,
 ) {
     let (scan, tables) = scan_tables(app, project, codebase);
     let columns = tables
@@ -575,7 +654,63 @@ pub(crate) fn database_properties(
             (m.name.to_ascii_lowercase(), properties)
         })
         .collect();
-    (properties, columns)
+    let serializations = scan
+        .models
+        .keys()
+        .filter_map(|key| model(&scan, codebase, key))
+        .map(|m| {
+            (
+                m.name.to_ascii_lowercase(),
+                serialization(&scan, codebase, &m, tables.get(&m.table)),
+            )
+        })
+        .collect();
+    (properties, columns, serializations)
+}
+
+/// configuredNames(): the nearest declared default, plus the arguments of the nearest attribute up the parents.
+fn serialization(
+    scan: &Scan,
+    codebase: &CodebaseMetadata,
+    m: &Model,
+    table: Option<&schema::Table>,
+) -> Serialization {
+    let mut chain = Vec::new();
+    let mut current = Some(m.name.to_string());
+    while let Some(c) = current {
+        if let Some((_, source)) = scan.models.get(&c.to_ascii_lowercase()) {
+            chain.push(source);
+        }
+        current = codebase
+            .get_class_like(c.as_bytes())
+            .and_then(|k| k.direct_parent_class)
+            .map(|p| p.as_str_lossy().into_owned());
+    }
+    let configured = |slot: usize| {
+        let mut names = chain
+            .iter()
+            .find_map(|s| s.defaults[slot].clone())
+            .unwrap_or_default();
+        for name in chain
+            .iter()
+            .find_map(|s| s.attributes[slot].clone())
+            .unwrap_or_default()
+        {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
+    };
+    Serialization {
+        columns: table
+            .map(|t| t.columns.keys().cloned().collect())
+            .unwrap_or_default(),
+        appends: configured(0),
+        hidden: configured(1),
+        visible: configured(2),
+        casts: m.casts.clone(),
+    }
 }
 
 pub(crate) type Models = HashMap<String, HashMap<String, TUnion>>;
@@ -675,7 +810,12 @@ fn readable(
     }
 }
 
-fn cast_type(cast: &str, original: TUnion, date: &TUnion, codebase: &CodebaseMetadata) -> TUnion {
+pub(crate) fn cast_type(
+    cast: &str,
+    original: TUnion,
+    date: &TUnion,
+    codebase: &CodebaseMetadata,
+) -> TUnion {
     let cast = cast.split(':').find(|p| *p != "encrypted").unwrap_or(cast);
     match cast {
         "int" | "integer" | "timestamp" => {

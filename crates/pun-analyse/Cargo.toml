@@ -17,6 +17,7 @@ name = "analyse"
 path = "tests/main.rs"
 
 [dependencies]
+indexmap.workspace = true
 pun-phpstan.workspace = true
 pun-tokens = { workspace = true, features = ["mago"] }
 pcre2.workspace = true

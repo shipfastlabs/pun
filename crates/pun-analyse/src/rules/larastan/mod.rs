@@ -15,6 +15,7 @@ mod macros;
 mod octane;
 mod reflection;
 mod relations;
+mod serialization;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -132,6 +133,7 @@ pub struct Larastan {
     pub translation_directories: Vec<PathBuf>,
     pub(crate) configs: std::sync::Arc<crate::larastan::config::Configs>,
     pub(crate) models: std::sync::Arc<crate::laravel::Models>,
+    pub(crate) serializations: std::sync::Arc<HashMap<String, crate::laravel::Serialization>>,
     pub(crate) app: std::sync::Arc<crate::larastan::app::App>,
     pub bootstrap_files: Vec<PathBuf>,
     /// MigrationHelper's and SquashedMigrationHelper's directories
@@ -167,6 +169,7 @@ impl Larastan {
             macros: Default::default(),
             app: Default::default(),
             models: Default::default(),
+            serializations: Default::default(),
             passthru: Arc::new(forwards::passthru(None)),
             redis_driver: None,
         }
@@ -358,8 +361,11 @@ impl crate::AnalyseExtension for Larastan {
             migrations: &self.migration_directories,
             schemas: &self.schema_directories,
         };
-        (self.database_properties, self.table_columns) =
+        let (database_properties, table_columns, serializations) =
             crate::laravel::database_properties(app, project, codebase);
+        self.database_properties = database_properties;
+        self.table_columns = table_columns;
+        self.serializations = Arc::new(serializations);
         self.models = Arc::new(crate::laravel::models(app, project, codebase));
         self.commands = Arc::new(crate::larastan::console::commands(project, codebase));
         self.app = Arc::new(crate::larastan::app::App::load(&self.root));
@@ -430,6 +436,10 @@ impl crate::AnalyseExtension for Larastan {
         registry.register_expression_hook(forwards::LateBuilders);
         registry.register_expression_hook(ScopeStaticCalls(resolved));
         crate::laravel::register_models(registry, Arc::clone(&self.models));
+        registry.register_method_provider(serialization::ModelArrays {
+            models: Arc::clone(&self.models),
+            serializations: Arc::clone(&self.serializations),
+        });
     }
 
     fn settings(&self, settings: &mut mago_analyzer::settings::Settings) {
