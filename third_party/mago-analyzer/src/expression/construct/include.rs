@@ -11,6 +11,7 @@ use mago_syntax::cst::RequireOnceConstruct;
 
 use crate::analyzable::Analyzable;
 use crate::artifacts::AnalysisArtifacts;
+use crate::artifacts::VariableThrowKind;
 use crate::common::construct::ConstructInput;
 use crate::common::construct::analyze_construct_inputs;
 use crate::common::construct::with_stringable;
@@ -147,6 +148,15 @@ where
         false,
         true,
     )?;
+
+    // IncludeHandler: the included file may throw anything, from the scope after its argument
+    if block_context.flags.inside_try() {
+        artifacts
+            .variable_throw_scopes
+            .entry((construct_span, VariableThrowKind::Implicit))
+            .or_default()
+            .insert(mago_word::word(b"Throwable"), block_context.variable_scope());
+    }
 
     block_context.variable_state.after_extract_call = true;
     artifacts.set_expression_type(&construct_span, get_mixed());

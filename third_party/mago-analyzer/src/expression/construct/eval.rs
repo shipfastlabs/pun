@@ -1,10 +1,12 @@
 use mago_allocator::Arena;
 use mago_codex::ttype::get_mixed;
 use mago_codex::ttype::get_string;
+use mago_span::HasSpan;
 use mago_syntax::cst::EvalConstruct;
 
 use crate::analyzable::Analyzable;
 use crate::artifacts::AnalysisArtifacts;
+use crate::artifacts::VariableThrowKind;
 use crate::common::construct::ConstructInput;
 use crate::common::construct::analyze_construct_inputs;
 use crate::context::Context;
@@ -33,6 +35,15 @@ impl<'ast, 'arena> Analyzable<'ast, 'arena> for EvalConstruct<'arena> {
             false, // is_optional
             true,  // has_side_effects
         )?;
+
+        // EvalHandler: the evaluated code may throw anything, from the scope after its argument
+        if block_context.flags.inside_try() {
+            artifacts
+                .variable_throw_scopes
+                .entry((self.span(), VariableThrowKind::Implicit))
+                .or_default()
+                .insert(mago_word::word(b"Throwable"), block_context.variable_scope());
+        }
 
         artifacts.set_expression_type(self, get_mixed());
 

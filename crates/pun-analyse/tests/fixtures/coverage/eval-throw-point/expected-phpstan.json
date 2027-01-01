@@ -1,0 +1,33 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "eval.php",
+   "line": 23,
+   "identifier": "variable.undefined",
+   "message": "Variable $code might not be defined.",
+   "tip": null
+  },
+  {
+   "file": "eval.php",
+   "line": 42,
+   "identifier": "catch.neverThrown",
+   "message": "Dead catch - Exception is never thrown in the try block.",
+   "tip": null
+  },
+  {
+   "file": "eval.php",
+   "line": 43,
+   "identifier": "variable.undefined",
+   "message": "Variable $code might not be defined.",
+   "tip": null
+  },
+  {
+   "file": "eval.php",
+   "line": 84,
+   "identifier": "variable.undefined",
+   "message": "Variable $path might not be defined.",
+   "tip": null
+  }
+ ]
+}
