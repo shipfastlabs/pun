@@ -23372,7 +23372,7 @@
         "new.protectedConstructor",
         "new.trait"
       ],
-      "ported": false
+      "ported": true
     },
     {
       "id": "analyse/classes/invalid-phpdoc-readonly",

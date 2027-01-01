@@ -10,7 +10,16 @@ seo:
 
 <RuleId id="analyse/classes/invalid-new" />
 
-In the [`analyse-basic`](/docs/rules/presets/analyse-basic) preset and every stricter one. Report only. **Planned: not in Pun yet.** Enabling it is a config error.
+In the [`analyse-basic`](/docs/rules/presets/analyse-basic) preset and every stricter one. Report only.
+
+## Configuration
+
+```toml title="pun.toml"
+[analyse.rules]
+"classes/invalid-new" = "on"
+```
+
+To skip it in some files or lines, add an [ignore comment](/docs/configuration/ignore-comments).
 
 ## Replaces
 

@@ -17883,7 +17883,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -21913,7 +21913,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -21933,7 +21933,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s. Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s.",
         "unsupported": false
       },
       {
@@ -21943,7 +21943,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s. Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s.",
         "unsupported": false
       },
       {
@@ -21953,7 +21953,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -21963,7 +21963,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -21973,7 +21973,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -21983,7 +21983,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -21993,7 +21993,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s. Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s.",
         "unsupported": false
       },
       {
@@ -22003,7 +22003,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s. Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Expanded from new.%s.",
         "unsupported": false
       },
       {
@@ -22043,7 +22043,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -28861,7 +28861,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, EnumInstantiation, InterfaceInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, EnumInstantiation, InterfaceInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -29255,7 +29255,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, InterfaceInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, InterfaceInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -29737,7 +29737,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
@@ -30033,7 +30033,7 @@
         "rules": [
           "analyse/classes/invalid-new"
         ],
-        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section). Planned: not ported yet.",
+        "note": "Merged with InstantiationRule, AbstractInstantiation, EnumInstantiation and 12 others (see the rule's Replaces section).",
         "unsupported": false
       },
       {
