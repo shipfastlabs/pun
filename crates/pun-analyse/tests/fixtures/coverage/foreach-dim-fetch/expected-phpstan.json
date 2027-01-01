@@ -63,6 +63,48 @@
    "identifier": "argument.type",
    "message": "Parameter #1 $string of function strlen expects string, string|null given.",
    "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 44,
+   "identifier": "foreach.nonIterable",
+   "message": "Argument of an invalid type object supplied for foreach, only iterables are supported.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 45,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset mixed on object.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 48,
+   "identifier": "foreach.nonIterable",
+   "message": "Argument of an invalid type ForeachDimFetch\\Point supplied for foreach, only iterables are supported.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 49,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset mixed on ForeachDimFetch\\Point.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 61,
+   "identifier": "foreach.nonIterable",
+   "message": "Argument of an invalid type array<string, int>|Countable supplied for foreach, only iterables are supported.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 64,
+   "identifier": "foreach.nonIterable",
+   "message": "Argument of an invalid type array<string, int>|object supplied for foreach, only iterables are supported.",
+   "tip": null
   }
  ]
 }

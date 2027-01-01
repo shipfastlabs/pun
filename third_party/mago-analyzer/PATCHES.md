@@ -6522,5 +6522,7 @@ of a union or an abstract sealed class, where `match` and `switch` need it to kn
 - `statement/loop/foreach.rs`: `foreach ($a as $k => $v)` makes `$a[$k]` a known expression only when `$a` is an
   array, as `MutatingScope::enterForeachKey()` does, so `$a[$k]` of a `mixed` or an object is still read as an offset
   of it.
+- `statement/loop/mod.rs`: the key of a `foreach` over an object that is not iterable is `mixed`; Mago took it for a
+  string. In a union the object adds nothing to the key and the value.
 
 `coverage/foreach-dim-fetch` covers it against PHPStan 2.3.5 at level 9.

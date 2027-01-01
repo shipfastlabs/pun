@@ -48,7 +48,6 @@ use mago_codex::ttype::get_mixed;
 use mago_codex::ttype::get_never;
 use mago_codex::ttype::get_non_empty_string;
 use mago_codex::ttype::get_specialized_template_type;
-use mago_codex::ttype::get_string;
 use mago_codex::ttype::template::TemplateResult;
 use mago_codex::ttype::template::inferred_type_replacer;
 use mago_codex::ttype::union::TUnion;
@@ -2765,7 +2764,9 @@ where
                                 .with_help("For predictable and type-safe iteration, ensure the object is an instance of a class implementing `Iterator` or `IteratorAggregate`.")
                         );
 
-                        (get_string(), get_mixed())
+                        // Pun: what is not iterable adds nothing to the key and the value of a union
+                        has_valid_iterable_type = true;
+                        continue;
                     }
                     TObject::Named(atomic_object) => {
                         always_enters_loop = false;
@@ -2840,7 +2841,8 @@ where
                                     .with_help(format!("For controlled and type-safe iteration, implement the `Iterator` or `IteratorAggregate` interface on class `{class_name}`."))
                             );
 
-                            (get_string(), get_mixed())
+                            has_valid_iterable_type = true;
+                            continue;
                         }
                     }
                     TObject::Enum(enum_instance) => {

@@ -33,3 +33,37 @@ function unionHolder(array|\ArrayObject $items): void
 		echo strlen($items[$key]);
 	}
 }
+
+final class Point
+{
+	public int $x = 1;
+}
+
+function plainObjects(object $object, Point $point): void
+{
+	foreach ($object as $key => $value) {
+		echo $object[$key];
+	}
+
+	foreach ($point as $key => $value) {
+		echo $point[$key];
+	}
+}
+
+/**
+ * @param array<string, int>|\Countable $named
+ * @param array<string, int>|object $any
+ * @return array<int, string>
+ */
+function unions(array|\Countable $named, array|object $any): array
+{
+	$result = [];
+	foreach ($named as $key => $value) {
+		$result[$value] = $key;
+	}
+	foreach ($any as $key => $value) {
+		$result[$value] = $key;
+	}
+
+	return $result;
+}
