@@ -35,4 +35,15 @@ function f(Thing $t, Thing $u, Thing $v, Thing $w, Thing $x): void
 
 	Thing::create()
 		->map();
+
+	(
+		$t
+	)
+		->parenthesized();
+
+	(
+		$t
+	)
+		->items[0]
+		->inside();
 }

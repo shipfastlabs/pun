@@ -824,9 +824,9 @@ fn check_single_method<'arena>(
         });
         for class in unknown {
             let method = String::from_utf8_lossy(name.value);
-            // RuleLevelHelper's error has no line of its own: it is the call's, where the chain starts
+            // RuleLevelHelper's error is on the line of the receiver, whose node starts inside its parentheses
             c.report(
-                object,
+                object.unparenthesized(),
                 "class.notFound",
                 format!("Call to method {method}() on an unknown class {class}."),
                 Some(super::super::DISCOVERING_SYMBOLS_TIP),

@@ -332,7 +332,7 @@ fn property_fetch_named(
     };
     for class in unknown {
         c.report(
-            span,
+            object.unparenthesized(),
             "class.notFound",
             format!("Access to property ${name} on an unknown class {class}."),
             Some(super::super::DISCOVERING_SYMBOLS_TIP),

@@ -105,6 +105,20 @@
    "identifier": "class.notFound",
    "message": "Call to static method create() on an unknown class Missing\\Thing.",
    "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 40,
+   "identifier": "class.notFound",
+   "message": "Call to method parenthesized() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 45,
+   "identifier": "class.notFound",
+   "message": "Access to property $items on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
   }
  ]
 }
