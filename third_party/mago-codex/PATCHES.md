@@ -2050,7 +2050,8 @@ for a constant string. `$known::class === Missing::class` was reported as always
 
 - `ttype/template/definition_type_replacer.rs`: `insert_bound_type()` records no lower bound that is an error type, as
   PHPStan infers nothing from an `ErrorType`, so `collect($files)` of `array{a: *ERROR*}` is a `Collection<string, mixed>`
-  (after the "Unable to resolve the template type" error) instead of a `Collection<string, *ERROR*>`.
+  (after the "Unable to resolve the template type" error) instead of a `Collection<string, *ERROR*>`. A template without
+  a bound takes the error as `mixed`, which also holds what the other arguments give it.
 
 `coverage/template-from-error` covers it against PHPStan 2.3.5 at level 9.
 

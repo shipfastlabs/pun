@@ -45,3 +45,33 @@ function f(\Missing\Thing $u): void
 	dumpType(one($u->foo()));
 	dumpType(wrap(['b' => $u->foo(), 'c' => 1]));
 }
+
+/**
+ * @template T
+ * @param T $a
+ * @param T $b
+ * @return T
+ */
+function same($a, $b)
+{
+	return $a;
+}
+
+/**
+ * @template T of string
+ * @param T $a
+ * @param T $b
+ * @return T
+ */
+function bounded($a, $b)
+{
+	return $a;
+}
+
+function otherArguments(\Missing\Thing $u): void
+{
+	dumpType(same($u->foo(), 'x'));
+	dumpType(same('x', $u->foo()));
+	dumpType(bounded($u->foo(), 'x'));
+	same($u->foo(), 1)->bar();
+}

@@ -22,6 +22,7 @@ use crate::ttype::combiner;
 use crate::ttype::expander;
 use crate::ttype::expander::StaticClassType;
 use crate::ttype::expander::TypeExpansionOptions;
+use crate::ttype::get_explicit_mixed;
 use crate::ttype::template::GenericTemplate;
 use crate::ttype::template::TemplateBound;
 use crate::ttype::template::TemplateResult;
@@ -416,14 +417,24 @@ pub fn insert_bound_type(
     template_result: &mut TemplateResult,
     param_name: Word,
     defining_entity: &GenericParent,
-    bound_type: TUnion,
+    mut bound_type: TUnion,
     options: DefinitionReplacementOptions,
     argument_offset: Option<usize>,
 ) {
     // TemplateType::inferTemplateTypes() infers nothing from an ErrorType: the template is left unresolved, and
-    // resolves to its bound
+    // resolves to its bound. Only a template without one takes it, and is `mixed` whatever else it is given.
     if bound_type.is_error() {
-        return;
+        let takes_anything = template_result.template_types.get(&param_name).is_some_and(|templates| {
+            templates.iter().any(|template| {
+                template.defining_entity == *defining_entity
+                    && template.constraint.is_mixed()
+                    && template.default.is_none()
+            })
+        });
+        if !takes_anything {
+            return;
+        }
+        bound_type = get_explicit_mixed();
     }
 
     let bounds = template_result.lower_bounds.entry(param_name).or_default().entry(*defining_entity).or_default();
