@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.4 (2027-01-01)
+
+**Before you upgrade:** `pun analyse` is closer to PHPStan and Larastan again, so it drops many false errors and can also report errors it missed before.
+
+### Features
+
+- **serve:** keep a Laravel or Symfony app in memory between requests with `pun serve --worker`
+- **php:** run a script with PHP's JIT using `pun --jit`, for long calculations
+- **packages:** add `composer search` (#395)
+- **packages:** give Composer plugins the installer, `pre-operations-exec` and script events, so `composer create-project symfony/skeleton` works
+- **analyse:** resolve `static::FOO` and `T::FOO` in PHPDoc types from the class a method is called on (#601)
+
+### Fixes
+
+- **packages:** keep a package's terminal control codes out of every Composer command, so its metadata can't change what you see
+- **packages:** run a project's `pre-operations-exec` script, and send the events of `composer reinstall` as Composer does
+- **composer:** download Pun through a proxy that needs a login (#582)
+- **analyse:** fix dozens of differences from PHPStan and Larastan, in conditional return types, generics, class-strings, `isset()` and `empty()`, loops, inherited PHPDoc and Eloquent builders
+- **analyse:** load the test case that `tests/Pest.php` binds when you analyse a single test file (#581)
+- **lint:** leave by-reference variables alone in five rules (#579)
+- **lint:** keep an `if` after an `instanceof` of two unknown classes (#578)
+- **format:** format faster
+
 ## 0.5.3 (2026-12-29)
 
 **Before you upgrade:** `pun analyse` is closer to PHPStan and Larastan, so it drops many false errors and can also report errors it missed before, such as a misspelled relation in `load()` or `withCount()`.
