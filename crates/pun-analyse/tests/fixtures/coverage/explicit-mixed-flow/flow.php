@@ -66,3 +66,34 @@ function plain(mixed $item): void
 
 	echo $item['Id'];
 }
+
+/** @param array<string, string> $messages */
+function keyMayBeNull(mixed $row, array $messages, \stdClass $object): void
+{
+	if (isset($messages[$row['Id']]) && $row['Id'] === null) {
+		echo $row['Other'];
+	}
+
+	if (!isset($messages[$row['Id']])) {
+		return;
+	}
+
+	echo $messages[$row['Other']];
+
+	if (isset($messages[$object->id]) && $object->id === null) {
+		echo 'null';
+	}
+}
+
+/** @param array<array<int, string>> $stacks */
+function assignedAfterIsset(mixed $mixed, array $stacks, string $name, int $at): void
+{
+	if (isset($mixed[$at])) {
+		$mixed[$at] = 1;
+	}
+	$mixed->run();
+
+	if (isset($stacks[$name][$at])) {
+		$stacks[$name][$at] = 'a'.$stacks[$name][$at];
+	}
+}

@@ -182,6 +182,76 @@
    "identifier": "echo.nonString",
    "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
    "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 73,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Id' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 73,
+   "identifier": "offsetAccess.invalidOffset",
+   "message": "Possibly invalid array key type mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 74,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Other' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 74,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 77,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Id' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 77,
+   "identifier": "offsetAccess.invalidOffset",
+   "message": "Possibly invalid array key type mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 81,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Other' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 81,
+   "identifier": "offsetAccess.invalidOffset",
+   "message": "Possibly invalid array key type mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 91,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset int on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 94,
+   "identifier": "method.nonObject",
+   "message": "Cannot call method run() on mixed.",
+   "tip": null
   }
  ]
 }

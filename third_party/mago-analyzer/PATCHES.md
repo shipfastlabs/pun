@@ -6497,7 +6497,7 @@ of a union or an abstract sealed class, where `match` and `switch` need it to kn
 
 - `assertion.rs`: `isset($a[$b['id']])` also specifies the key `$b['id']` when it is `mixed` and `$a` is an array, as
   `createIssetTruthyChainTypes()` does through `narrowOffsetKeyType()`, so reading `$b['id']` afterwards is not an
-  error on a declared `mixed`.
+  error on a declared `mixed`. The key may still be null, and `$b` itself is not narrowed.
 
 `coverage/explicit-mixed-flow` covers it against PHPStan 2.3.5 at level 9.
 

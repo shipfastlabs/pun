@@ -321,7 +321,11 @@ where
                             && array_type.types.as_ref().iter().all(|atomic| matches!(atomic, TAtomic::Array(array) if !array.is_empty()))
                             && artifacts.get_expression_type(array_access.index).is_some_and(TUnion::is_mixed)
                         {
-                            if_types.entry(key_id).or_default().push(vec![Assertion::IsIsset]);
+                            // not `IsIsset`: null is a key as well, and what holds the key is not narrowed
+                            if_types
+                                .entry(key_id)
+                                .or_default()
+                                .push(vec![Assertion::IsNotType(TAtomic::Object(TObject::Any))]);
                         }
 
                         // Pun: PHPStan proves the array non-empty only when nothing but an array can be offset
