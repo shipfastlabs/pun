@@ -94,6 +94,12 @@ pub fn accepts_with(a: &Type, b: &Type, strict: bool, sm: StrictMixed) -> Tri {
     if let Some(b) = super::larastan::resolve_late(b) {
         return accepts_with(a, &b, strict, sm);
     }
+    if let Some(b) = super::class_constant::class_constant_result(b) {
+        return accepts_with(a, &b, strict, sm);
+    }
+    if let Some(a) = super::class_constant::class_constant_result(a) {
+        return accepts_with(&a, b, strict, sm);
+    }
     if let Some(a) = super::larastan::resolve_late(a) {
         return accepts_with(&a, b, strict, sm);
     }

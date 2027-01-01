@@ -1,0 +1,145 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "access.php",
+   "line": 10,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 13,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 26,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 27,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 51,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 57,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $v of method ClassConstantAccess\\Base::one() expects 'a', 'b' given.",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 59,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $v of method ClassConstantAccess\\Base::many() expects 1|'two', 'three' given.",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 61,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $v of method ClassConstantAccess\\Base::one() expects 9, 'a' given.",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 62,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $v of method ClassConstantAccess\\Base::many() expects 3, 4 given.",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 64,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 65,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 'a'",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 66,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 9",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 67,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 1|'two'",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 68,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 3",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 69,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 70,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $a of function ClassConstantAccess\\viaTemplate expects 'a', 'zz' given.",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 72,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $a of function ClassConstantAccess\\viaTemplate expects 9, 8 given.",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 115,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $value of class ClassConstantAccess\\Status constructor expects 200|410, 201 given.",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 116,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: 200|410",
+   "tip": null
+  },
+  {
+   "file": "access.php",
+   "line": 119,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $size of static method ClassConstantAccess\\Size::of() expects ClassConstantAccess\\Size::M|ClassConstantAccess\\Size::S, string given.",
+   "tip": null
+  }
+ ]
+}

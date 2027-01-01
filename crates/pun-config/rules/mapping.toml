@@ -1170,7 +1170,7 @@ lumen = "Lumen routes: the Lumen framework's own route syntax"
 "classes/invalid-interface-extends" = { preset = "basic", ported = true, status = "decided" }
 "classes/invalid-interface-property" = { preset = "basic", ported = true, status = "decided" }
 "classes/invalid-method-callable" = { preset = "basic", ported = true, status = "decided", summary = "Checks the receiver, method existence and visibility when creating a first-class instance method callable. Callable creation does not pass arguments to the method. The check-function-name-case option also checks method spelling." }
-"classes/invalid-new" = { preset = "basic", status = "decided" }
+"classes/invalid-new" = { preset = "basic", ported = true, status = "decided" }
 "classes/invalid-phpdoc-readonly" = { preset = "basic", ported = true, status = "decided" }
 "classes/invalid-promoted-property" = { preset = "basic", ported = true, status = "decided" }
 "classes/invalid-property-declaration" = { preset = "basic", ported = true, status = "decided" }

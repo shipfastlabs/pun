@@ -559,7 +559,7 @@ pub fn resolve_in(node: &Node, scope: &dyn Scope) -> Type {
             intersect(accessories)
         }
         Node::ObjectShape(items) => object_shape(items, scope),
-        Node::Const(c) => constant(c, scope),
+        Node::Const(c) => const_type_node(c, scope),
         Node::OffsetAccess(t, o) => offset_access(r(t), r(o)),
     }
 }
@@ -1035,6 +1035,9 @@ pub fn resolve_late(t: &Type) -> Type {
         return resolve_late(&shape.resolve());
     }
     let t = t.traverse(&resolve_late);
+    if let Some(result) = crate::types::resolve_class_constant(&t) {
+        return resolve_late(&result);
+    }
     if let Type::OffsetAccess(on, o) = &t
         && let Some(value) = offset_value(&on.resolve_to_bounds(), &o.resolve_to_bounds())
     {
@@ -1296,6 +1299,75 @@ fn int_mask(t: Type) -> Option<Type> {
     Some(union(values.into_iter().map(Type::ConstInt).collect()))
 }
 
+/// resolveConstTypeNode(): `static::FOO` in a class that is not final, and `T::FOO` of a template that may be another
+/// class than its bound, stay a ClassConstantAccessType until that class is known.
+fn const_type_node(c: &ConstExpr, scope: &dyn Scope) -> Type {
+    let ConstExpr::Fetch(class_name, name) = c else {
+        return constant(c, scope);
+    };
+    let lower = class_name.to_ascii_lowercase();
+    if let Some(class) = scope.class()
+        && matches!(lower.as_str(), "static" | "self" | "parent")
+    {
+        if lower == "static"
+            && !name.eq_ignore_ascii_case("class")
+            && let Some(reflection) = symbols::lookup(class)
+            && !reflection.is_final
+        {
+            return crate::types::class_constant_access(
+                Type::Static(reflection.name.clone(), vec![]),
+                name,
+            );
+        }
+        return constant(c, scope);
+    }
+    let Some(template) = scope.template(class_name) else {
+        return constant(c, scope);
+    };
+    let Type::Template(tt) = &template else {
+        return constant(c, scope);
+    };
+    if name.eq_ignore_ascii_case("class") {
+        return Type::ClassString(Some(Box::new(template)));
+    }
+    match &tt.bound {
+        Type::Object(bound, _, _) if symbols::lookup(bound).is_some_and(|b| b.is_final) => {
+            constant(&ConstExpr::Fetch(format!("\\{bound}"), name.clone()), scope)
+        }
+        _ => crate::types::class_constant_access(template, name),
+    }
+}
+
+/// The types of `reflection`'s constants and enum cases named `name`, a pattern when it holds a `*`, inherited ones
+/// included.
+pub(crate) fn class_constants(reflection: &symbols::Class, name: &str) -> Vec<Type> {
+    let matches = |constant: &str| match name.split_once('*') {
+        None => constant == name,
+        Some(_) => wildcard(name, constant),
+    };
+    let cases = reflection
+        .cases
+        .iter()
+        .filter(|c| matches(c))
+        .map(|c| Type::EnumCase(reflection.name.clone(), c.clone()));
+    let ancestors: Vec<_> = reflection
+        .ancestors
+        .iter()
+        .filter_map(|a| symbols::lookup(a))
+        .collect();
+    let mut seen = Vec::new();
+    let constants = std::iter::once(reflection)
+        .chain(ancestors.iter().map(|a| &**a))
+        .flat_map(|c| c.constants.iter().map(move |(n, t)| (c, n, t)))
+        .filter(|(_, n, _)| {
+            let new = !seen.contains(n);
+            seen.push(*n);
+            new && matches(n)
+        })
+        .map(|(c, _, t)| resolve_str(t, Some(&c.name)));
+    cases.chain(constants).collect()
+}
+
 fn constant(c: &ConstExpr, scope: &dyn Scope) -> Type {
     let class = scope.class();
     match c {
@@ -1325,34 +1397,7 @@ fn constant(c: &ConstExpr, scope: &dyn Scope) -> Type {
                 }
                 return Type::ConstString(reflection.name.as_bytes().to_vec());
             }
-            let matches = |constant: &str| match name.split_once('*') {
-                None => constant == name,
-                Some(_) => wildcard(name, constant),
-            };
-            let cases = reflection
-                .cases
-                .iter()
-                .filter(|c| matches(c))
-                .map(|c| Type::EnumCase(reflection.name.clone(), c.clone()));
-            let mut seen = Vec::new();
-            let classes: Vec<_> = std::iter::once(reflection.clone())
-                .chain(
-                    reflection
-                        .ancestors
-                        .iter()
-                        .filter_map(|a| symbols::lookup(a)),
-                )
-                .collect();
-            let constants = classes
-                .iter()
-                .flat_map(|c| c.constants.iter().map(move |(n, t)| (c, n, t)))
-                .filter(|(_, n, _)| {
-                    let new = !seen.contains(n);
-                    seen.push(*n);
-                    new && matches(n)
-                })
-                .map(|(c, _, t)| resolve_str(t, Some(&c.name)));
-            let types: Vec<Type> = cases.chain(constants).collect();
+            let types = class_constants(&reflection, name);
             if types.is_empty() {
                 return Type::Error;
             }

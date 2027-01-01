@@ -8,8 +8,8 @@ each step's status, and the open questions. It does not list finished work; `git
 One lead agent works on `main` and spawns subagents in worktrees for independent slices (AGENTS.md "How work runs").
 
 - **Counts.** These rules are not yet `ported = true` in mapping.toml. One lint rule is pending,
-  `laravel/prefer-pivot-class` (§3 Foundations). Four analyse rules are pending: `classes/invalid-new`,
-  `debug/dump-scope`, `types/return-by-ref-finally` and `undefined/compact-variable`. Ported rules keep their parity
+  `laravel/prefer-pivot-class` (§3 Foundations). Three analyse rules are pending: `debug/dump-scope`,
+  `types/return-by-ref-finally` and `undefined/compact-variable`. Ported rules keep their parity
   gaps in the test gap lists
   (`crates/pun-analyse/tests/fixtures/**/gaps*.txt` and the `GAPS` constants in the tests).
 - **Red.** The Coverage workflow is red. It runs only on request (`gh workflow run coverage.yml`), and four crates are
@@ -398,7 +398,6 @@ status is `todo`, `doing`, `blocked (on what)` or `needs Pushpak`.
 | Analyse pure rules. purity_points.rs marks the impure-point list incomplete, so Pun gives no `pure.*` "does not have any side effects" report, for these cases: hooked property reads, intersection receivers with several matching methods, ArrayAccess containers, clone, goto, multi-level break, `new self/static/parent`, anonymous classes and unpacked spreads. | todo |
 | Analyse offsets. `reportNonIntStringArrayKey` and `reportPossiblyNonexistent{General,Constant}ArrayOffset` are fixed at their defaults, which are off, as in types/invalid-offset. Pun skips Larastan's forwarded `find`/`findOrFail` conditional returns instead of resolving them against the arguments. | todo |
 | Analyse constant-array unions. Mago joins `$c ? [$v] : []` into `array{0?: int}`, where PHPStan keeps `array{}\|array{int}`. `offsetAccess.notFound` and other messages then describe the holder differently (gap in tests/compound_assignment_reads.rs). | todo |
-| Analyse `analyse/classes/invalid-new`, which is not ported. InstantiationRuleTest::testBug4548 needs PHPStan 2.3's type for class-constant access: `@param static::*` in a non-final class stays unresolved until `static` is known. Its other level-5 gaps belong to other rules (`new.resultUnused` and `return.type`). | todo |
 | Analyse dead-code. These are left: statement-level `/** @throws */` overriding (the coverage fixtures leave out the unused-variable and unused-parameter cases), how `$a[\\null]` prints in `assign.redundant`, and Mago widening an array after `$a[true] = 1`. | todo |
 | Analyse 3 follow-up. `analyse/undefined/constant` keeps `defined()` and `define()` guards per branch instead of merging them through scopes. `analyse/classes/uninitialized-property` has no read-write property extensions, and only functions and `$this` methods declared `never` end a flow. | todo |
 | Analyse 3 follow-up (named arguments). In `Missing parameter`, Pun reads a user parameter's type from Mago's type id as PHPDoc. Combined variants union their type descriptions as text. | todo |

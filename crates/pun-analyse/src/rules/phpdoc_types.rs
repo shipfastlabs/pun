@@ -55,6 +55,10 @@ fn native_check(
     tip: bool,
     errors: &mut Errors,
 ) {
+    // static::FOO_* or T::* - which constants it stands for is known only for the class the method is called on
+    if pun_phpstan::types::is_deferred_class_constant(phpdoc) {
+        return;
+    }
     let is = is_super_type_of(native, &resolve_late(phpdoc));
     let (described, native_described) = (
         phpdoc.describe(Level::TypeOnly),

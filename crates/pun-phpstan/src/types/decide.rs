@@ -20,6 +20,10 @@ pub fn decide_type(ty: Type, phpdoc: Option<Type>) -> Type {
     ) {
         return doc;
     }
+    // static::FOO_* or T::* - which constants it stands for is known only for the class the method is called on
+    if super::is_deferred_class_constant(&doc) {
+        return super::class_constant::with_native_type(doc, ty);
+    }
     if ty.is_implicit_mixed() && doc.is_void().yes() {
         return doc;
     }

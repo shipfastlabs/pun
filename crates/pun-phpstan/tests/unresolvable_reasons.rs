@@ -418,6 +418,7 @@ fn reflected_class(row: &Value) -> Arc<Class> {
         case_values: vec![],
         is_interface: false,
         is_trait: false,
+        is_abstract: false,
         is_enum: false,
         constants: vec![],
         methods: HashMap::new(),

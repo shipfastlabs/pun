@@ -68,6 +68,7 @@ fn build(codebase: &CodebaseMetadata, name: &str) -> Option<Class> {
         case_values: Vec::new(),
         is_interface: k.kind == SymbolKind::Interface,
         is_trait: k.kind == SymbolKind::Trait,
+        is_abstract: k.flags.is_abstract(),
         is_enum: k.kind == SymbolKind::Enum,
         is_final: k.flags.is_final(),
         properties: Vec::new(),

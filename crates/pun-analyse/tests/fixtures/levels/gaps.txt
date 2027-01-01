@@ -310,10 +310,6 @@
 4 Comparison/StrictComparisonOfDifferentTypesRuleTest::testBug11609
 4 Comparison/StrictComparisonOfDifferentTypesRuleTest::testBug11054
 # PHPStan 2.3's ClassConstantAccessType: a deferred `T::CONFIG_*` or `static::FOO_*` PHPDoc type is no unresolvable type
-2 PhpDoc/IncompatiblePhpDocTypeRuleTest::testClassConstantWildcardUnresolvable
-2 PhpDoc/IncompatiblePhpDocTypeRuleTest::testBug4548
-2 PhpDoc/IncompatiblePhpDocTypeRuleTest::testBug11510
-2 PhpDoc/IncompatiblePropertyPhpDocTypeRuleTest::testBug4548
 # PHPStan 2.3's inferred types in return.type: template arguments (`Foo<non-empty-array<non-falsy-string, ...>>`,
 # `static(Value)`, `*NEVER*` printed as `never`), callable arrays, iterator template defaults, and the template
 # covariance tip on generic returns
@@ -414,18 +410,15 @@
 4 Comparison/ImpossibleCheckTypeMethodCallRuleTest::testBug15328
 4 Comparison/ImpossibleCheckTypeStaticMethodCallRuleTest::testBug15328
 5 Classes/InstantiationRuleTest::testBug4548
-5 Functions/CallToFunctionParametersRuleTest::testBug11510
 5 Functions/CallToFunctionParametersRuleTest::testBug13114#0
 5 Functions/CallToFunctionParametersRuleTest::testBug13114#1
 5 Functions/CallToFunctionParametersRuleTest::testBug13114#2
 5 Functions/CallToFunctionParametersRuleTest::testClosureSignatureFromUsages
 5 Functions/CallToFunctionParametersRuleTest::testClosureSignatureFromUsagesOfGenericObject
 5 Methods/CallMethodsRuleTest::testBug8441
-5 Methods/CallMethodsRuleTest::testClassConstantWildcardArguments
 5 Methods/CallMethodsRuleTest::testGenericArgumentNullability#0
 5 Methods/CallMethodsRuleTest::testGenericArgumentNullability#1
 9 Functions/CallToFunctionParametersRuleTest::testBug11041
-9 Functions/CallToFunctionParametersRuleTest::testBug11510
 9 Functions/CallToFunctionParametersRuleTest::testBug11919
 9 Functions/CallToFunctionParametersRuleTest::testBug13114#0
 9 Functions/CallToFunctionParametersRuleTest::testBug13114#1
@@ -435,7 +428,6 @@
 9 Functions/CallToFunctionParametersRuleTest::testClosureSignatureFromUsages
 9 Functions/CallToFunctionParametersRuleTest::testClosureSignatureFromUsagesOfGenericObject
 9 Functions/CallToFunctionParametersRuleTest::testOversizedArrayUnionWithEmptyArray
-9 Methods/CallMethodsRuleTest::testClassConstantWildcardArguments
 9 Methods/CallMethodsRuleTest::testGenericArgumentNullability#0
 9 Methods/CallMethodsRuleTest::testGenericArgumentNullability#1
 9 Methods/CallMethodsRuleTest::testNullSafeOnTemplateTypeNarrowedAgainstNull

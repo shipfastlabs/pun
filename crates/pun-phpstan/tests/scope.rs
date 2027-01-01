@@ -80,6 +80,7 @@ fn class(name: &str) -> Option<Arc<Class>> {
             case_values: Vec::new(),
             is_interface: false,
             is_trait: false,
+            is_abstract: false,
             is_enum: false,
             is_final: false,
             properties: Vec::new(),
@@ -152,6 +153,7 @@ fn class(name: &str) -> Option<Arc<Class>> {
         }
         "PunProbe\\Tr" => Some(Arc::new(Class {
             is_trait: true,
+            is_abstract: false,
             ..class(name, &[], Vec::new(), &[], HashMap::new())
         })),
         "PunProbe\\Defaults" => Some(Arc::new(class(

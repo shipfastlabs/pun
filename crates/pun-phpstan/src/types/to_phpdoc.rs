@@ -27,6 +27,9 @@ fn phpdoc_class_name(class: &str) -> Vec<u8> {
 }
 
 pub(super) fn to_phpdoc_bytes(t: &Type) -> Vec<u8> {
+    if let Some((inner, pattern, _)) = super::class_constant::parts(t) {
+        return super::class_constant::to_phpdoc(inner, pattern);
+    }
     match t {
         Type::Reasoned(t, _) => to_phpdoc_bytes(t),
         Type::LateArrayShape(s) => s.print(true),

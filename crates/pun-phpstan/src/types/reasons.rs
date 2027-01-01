@@ -7,6 +7,9 @@ pub fn accepts_reasons(a: &Type, b: &Type, strict: bool, sm: StrictMixed) -> Vec
     if sm.explicit || sm.implicit {
         return accepts_reasons(a, &sm.transform(b), strict, StrictMixed::default());
     }
+    if let Some(a) = super::class_constant::class_constant_result(a) {
+        return accepts_reasons(&a, b, strict, sm);
+    }
     let rec = |x: &Type, y: &Type| accepts_reasons(x, y, strict, StrictMixed::default());
     let compound = b.is_compound();
     match a {

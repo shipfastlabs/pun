@@ -176,6 +176,7 @@ fn own_class(name: &str) -> Class {
         case_values: vec![],
         is_interface: false,
         is_trait: false,
+        is_abstract: false,
         is_enum: false,
         is_final: false,
         properties: vec![],

@@ -15,6 +15,9 @@ impl Type {
     }
 
     fn describe_with_subtraction(&self, level: Level, excluded: Option<&Type>) -> Vec<u8> {
+        if let Some(result) = super::class_constant::class_constant_result(self) {
+            return result.describe_with_subtraction(level, excluded);
+        }
         match self {
             Type::Reasoned(t, _) => t.describe_bytes(level),
             Type::LateArrayShape(s) => s.print(false),
