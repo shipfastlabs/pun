@@ -248,7 +248,10 @@ pub(super) fn is_main(context: &HookContext<'_, '_>) -> bool {
 
 /// Whether the local `$argc` or `$argv` is still the one Mago seeds every scope with: an `if` condition's context has
 /// none of the assignments of its own (`assigned_variable_ids`), but the variable it reads is no longer the default.
-fn is_global_default(block: &mago_analyzer::context::block::BlockContext<'_>, id: mago_word::Word) -> bool {
+fn is_global_default(
+    block: &mago_analyzer::context::block::BlockContext<'_>,
+    id: mago_word::Word,
+) -> bool {
     let defaults = mago_analyzer::get_super_globals();
     match (block.locals.get(&id), defaults.get(&id)) {
         (Some(local), Some(default)) => local == default,
