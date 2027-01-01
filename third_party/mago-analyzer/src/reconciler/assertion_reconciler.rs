@@ -900,6 +900,16 @@ where
         ))));
     }
 
+    // Pun: a `class-string<mixed>` that `class_exists()` takes is a plain `class-string`
+    if let (
+        TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::OfType { constraint, .. })),
+        TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::Any { .. })),
+    ) = (first_type, second_type)
+        && constraint.is_mixed()
+    {
+        return Some(second_type.clone());
+    }
+
     if let (
         TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::OfType { kind, constraint })),
         TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::Any { kind: other_kind })),

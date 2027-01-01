@@ -100,9 +100,6 @@ where
                 )).cloned().collect::<Vec<_>>();
                 return Some(if types.is_empty() { get_never() } else { existing_var_type.clone_with_types(types) });
             }
-            if existing_var_type.types.iter().any(|atomic| matches!(atomic, TAtomic::Mixed(mixed) if mixed.get_subtracted_type().is_some())) {
-                return Some(intersect_union_types(existing_var_type, &wrap_atomic(assertion_type.clone()), context.codebase).unwrap_or_else(get_never));
-            }
             // `method_exists()` also holds for the name of a class with that method.
             let asserted_type = if matches!(assertion_type, TAtomic::Object(TObject::HasMethod(_))) {
                 TUnion::from_vec(vec![
@@ -112,6 +109,9 @@ where
             } else {
                 wrap_atomic(assertion_type.clone())
             };
+            if existing_var_type.types.iter().any(|atomic| matches!(atomic, TAtomic::Mixed(mixed) if mixed.get_subtracted_type().is_some())) {
+                return Some(intersect_union_types(existing_var_type, &asserted_type, context.codebase).unwrap_or_else(get_never));
+            }
             if let [TAtomic::Mixed(mixed)] = existing_var_type.types.as_ref()
                 && !assertion.has_equality()
             {
@@ -2939,12 +2939,31 @@ where
             }
             TAtomic::Scalar(TScalar::ClassLikeString(class_string)) => {
                 let mut class_string = class_string.clone();
-                if let TClassLikeString::OfType { constraint, .. } | TClassLikeString::Generic { constraint, .. } =
-                    &mut class_string
-                    && let TAtomic::Object(TObject::Named(named_object)) = Arc::make_mut(constraint)
-                    && !context.codebase.method_exists(named_object.name.as_bytes(), method_name.as_bytes())
-                {
-                    named_object.add_intersection_type(TAtomic::Object(TObject::new_has_method(method_name)));
+                let has_method = TAtomic::Object(TObject::new_has_method(method_name));
+                match &mut class_string {
+                    TClassLikeString::OfType { constraint, .. } | TClassLikeString::Generic { constraint, .. } => {
+                        match Arc::make_mut(constraint) {
+                            TAtomic::Object(TObject::Named(named_object)) => {
+                                if !context
+                                    .codebase
+                                    .method_exists(named_object.name.as_bytes(), method_name.as_bytes())
+                                {
+                                    named_object.add_intersection_type(has_method);
+                                }
+                            }
+                            TAtomic::Object(TObject::HasMethod(existing)) => {
+                                existing.add_intersection_type(has_method);
+                            }
+                            constraint @ TAtomic::Object(TObject::Any) => *constraint = has_method,
+                            _ => {}
+                        }
+                    }
+                    // Pun: MethodExistsTypeSpecifyingExtension intersects the HasMethodType with a value that is surely
+                    // a class-string; a union with anything else becomes a plain `class-string|object`.
+                    TClassLikeString::Any { kind } if existing_var_type.types.len() == 1 => {
+                        class_string = TClassLikeString::of_type(*kind, has_method);
+                    }
+                    _ => {}
                 }
 
                 acceptable_types.push(TAtomic::Scalar(TScalar::ClassLikeString(class_string)));

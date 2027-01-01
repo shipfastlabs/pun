@@ -70,6 +70,62 @@
    "identifier": "argument.type",
    "message": "Parameter #1 $classes of function ClassStringWildcard\\many expects array<class-string<mixed>>, array<int, string> given.",
    "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 55,
+   "identifier": "identical.alwaysFalse",
+   "message": "Strict comparison using === between class-string and '' will always evaluate to false.",
+   "tip": "Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your %configurationFile%."
+  },
+  {
+   "file": "wildcard.php",
+   "line": 59,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 72,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $objectOrClass of class ReflectionClass constructor expects class-string<T of object>|T of object, class-string<mixed> given.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 81,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 86,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $object_or_class of function method_exists expects object|string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 87,
+   "identifier": "method.nonObject",
+   "message": "Cannot call method __invoke() on mixed.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 87,
+   "identifier": "method.nonObject",
+   "message": "Cannot call method handle() on class-string|object.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 117,
+   "identifier": "if.alwaysTrue",
+   "message": "If condition is always true.",
+   "tip": null
   }
  ]
 }

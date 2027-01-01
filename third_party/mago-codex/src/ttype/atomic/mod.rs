@@ -600,6 +600,12 @@ impl TAtomic {
         )
     }
 
+    /// Pun: whether no falsey value is of this type. A class-string never is one, although its truthiness is undecided.
+    #[must_use]
+    pub fn excludes_falsy(&self) -> bool {
+        self.is_truthy() || matches!(self, TAtomic::Scalar(TScalar::ClassLikeString(_)))
+    }
+
     #[must_use]
     pub fn is_truthy(&self) -> bool {
         match &self {

@@ -1522,6 +1522,15 @@ where
                         acceptable_types.push(TAtomic::Scalar(TScalar::literal_int(0)));
                     }
                 }
+                // Pun: no falsey value is a class-string, but a `class-string<mixed>` takes any string
+                TAtomic::Scalar(TScalar::ClassLikeString(class_string)) => {
+                    if matches!(class_string.constraint(), Some(TAtomic::Mixed(_))) {
+                        acceptable_types.push(TAtomic::Scalar(TScalar::literal_string(word(""))));
+                        if !is_empty_assertion {
+                            acceptable_types.push(TAtomic::Scalar(TScalar::literal_string(word("0"))));
+                        }
+                    }
+                }
                 _ => {
                     acceptable_types.push(atomic);
                 }

@@ -1106,7 +1106,7 @@ fn scrape_type_properties(
                 return;
             }
 
-            let has_non_truthy = combination.value_types.values().any(|v| !v.is_truthy() && !v.is_never())
+            let has_non_truthy = combination.value_types.values().any(|v| !v.excludes_falsy() && !v.is_never())
                 || combination.literal_strings.iter().any(|s| s.is_empty() || s.as_bytes() == b"0")
                 || combination.integers.iter().any(|integer| !TAtomic::Scalar(TScalar::Integer(*integer)).is_truthy())
                 || combination.literal_floats.iter().any(|float| float.0 == 0.0)
@@ -1193,7 +1193,7 @@ fn scrape_type_properties(
     }
 
     if combination.flags.truthy_mixed().unwrap_or(false) {
-        if !atomic.is_truthy() {
+        if !atomic.excludes_falsy() {
             combination.flags.set_truthy_mixed(Some(false));
             combination.flags.insert(CombinationFlags::GENERIC_MIXED);
             if matches!(atomic, TAtomic::Null) {

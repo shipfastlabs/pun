@@ -1678,6 +1678,8 @@ fn get_class_string_type(
                     TAtomic::Object(TObject::Named(_) | TObject::Enum(_) | TObject::HasMethod(_))
                     | TAtomic::Reference(TReference::Symbol { .. })
                     | TAtomic::Alias(_)
+                    // `class-string<*>` and `class-string<mixed>` name anything, not only an object
+                    | TAtomic::Mixed(_)
                     | TAtomic::Variable(_)
                     | TAtomic::Conditional(_)
                     | TAtomic::Derived(
@@ -1688,8 +1690,7 @@ fn get_class_string_type(
                         | TDerived::Intersection(_),
                     ) => class_strings
                         .push(TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::of_type(kind, constraint)))),
-                    // `class-string<*>` and `class-string<mixed>` are a class-string of anything
-                    TAtomic::Object(TObject::Any) | TAtomic::Mixed(_) => {
+                    TAtomic::Object(TObject::Any) => {
                         class_strings.push(TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::any(kind))));
                     }
                     TAtomic::Callable(TCallable::Signature(signature)) if signature.is_closure() => {

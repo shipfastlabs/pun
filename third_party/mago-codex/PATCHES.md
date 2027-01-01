@@ -2032,7 +2032,10 @@ for a constant string. `$known::class === Missing::class` was reported as always
 ## `class-string<*>`
 
 - `ttype/builder.rs`: `class-string<*>` and `class-string<mixed>` (and the `interface-string` ones) are a class-string
-  of anything, as PHPStan's `TypeNodeResolver` takes them; Mago rejected a `mixed` parameter.
+  of `mixed`, as PHPStan's `TypeNodeResolver` takes them; Mago rejected a `mixed` parameter.
+- `ttype/comparator/atomic_comparator.rs`: any constant string, `''` included, and any class-string can be a
+  `class-string<mixed>`.
+- mago-analyzer's `reconciler/assertion_reconciler.rs`: `class_exists()` makes a `class-string<mixed>` a `class-string`.
 
 `coverage/class-string-wildcard` covers it against PHPStan 2.3.5 at level 9.
 
@@ -2056,5 +2059,10 @@ for a constant string. `$known::class === Missing::class` was reported as always
 - `ttype/atomic/scalar/mod.rs`: a `class-string` that is not a literal is not always truthy, as PHPStan's
   `StringType::toBoolean()` is a plain `bool` for it, so `if ($classString)` and `$classString ?: $default` are no
   constant conditions and the code after a returning `if` is reachable.
+- `TAtomic::excludes_falsy()` still holds for every class-string, so a truthy `mixed` contains it, and mago-analyzer's
+  `reconciler/simple_negated_assertion_reconciler.rs` leaves none in the falsey branch.
+- mago-analyzer's `reconciler/simple_assertion_reconciler.rs`: `method_exists()` gives a value that is surely a
+  class-string the method (`class-string&hasMethod(x)`), and makes a truthy `mixed` a `class-string|object` too.
+  A class-string with a method is always truthy.
 
-`coverage/class-string-truthiness` covers it against PHPStan 2.3.5 at level 9.
+`coverage/class-string-truthiness` and `coverage/class-string-wildcard` cover it against PHPStan 2.3.5 at level 9.

@@ -49,7 +49,7 @@ impl FunctionAssertionProvider for StrContainsProvider {
 
         let mut assertions = InvocationAssertions::new();
         // Only `"0"` contains a single `"0"` and nothing longer, so any other needle leaves a non-falsy haystack.
-        let haystack_type = if needle.is_always_truthy() { TString::truthy() } else { TString::non_empty() };
+        let haystack_type = if needle.types.iter().all(TAtomic::excludes_falsy) { TString::truthy() } else { TString::non_empty() };
         assertions.add_if_true(
             word("$haystack"),
             vec![Assertion::IsIdentical(TAtomic::Scalar(TScalar::String(haystack_type)))],

@@ -1589,6 +1589,12 @@ impl Checker<'_, '_> {
                 TClassLikeString::Literal { value } => {
                     Type::ConstString(self.reflected_name(value.as_bytes()).into_bytes())
                 }
+                // `class-string&hasMethod(x)`, which conditions read from the analyzer's type
+                TClassLikeString::OfType { constraint, .. }
+                    if matches!(**constraint, TAtomic::Object(TObject::HasMethod(_))) =>
+                {
+                    Type::ClassString(None)
+                }
                 TClassLikeString::OfType { constraint, .. } => {
                     Type::ClassString(Some(Box::new(self.atom(constraint))))
                 }

@@ -4,6 +4,7 @@ use mago_word::word;
 use crate::ttype::TType;
 use crate::ttype::TypeRef;
 use crate::ttype::atomic::TAtomic;
+use crate::ttype::atomic::object::TObject;
 use crate::ttype::atomic::scalar::bool::TBool;
 use crate::ttype::atomic::scalar::class_like_string::TClassLikeString;
 use crate::ttype::atomic::scalar::float::TFloat;
@@ -464,10 +465,17 @@ impl TScalar {
             },
             TScalar::Float(f) => f.get_literal_value().is_some_and(|v| v != 0.0),
             TScalar::String(s) => s.is_truthy,
-            // StringType::toBoolean() is a plain `bool` for a class-string: the name of a class is truthy only
-            // where it is known
-            TScalar::ClassLikeString(TClassLikeString::Literal { .. }) => true,
-            TScalar::ClassLikeString(_) => false,
+            // Pun: StringType::toBoolean() is undecided. A class name that is known, or one with a HasMethodType
+            // (`method_exists()`), is certain to be truthy.
+            TScalar::ClassLikeString(name) => {
+                let has_method = |atomic: &TAtomic| matches!(atomic, TAtomic::Object(TObject::HasMethod(_)));
+
+                name.literal_value().is_some()
+                    || name.constraint().is_some_and(|constraint| {
+                        has_method(constraint)
+                            || constraint.get_intersection_types().is_some_and(|types| types.iter().any(has_method))
+                    })
+            }
             _ => false,
         }
     }

@@ -330,7 +330,7 @@ pub fn is_contained_by(
     // unsubtracted MixedType is a maybe), unlike upstream; never is a yes.
     if let TAtomic::Mixed(container) = container_type_part
         && !input_type_part.is_never()
-        && (container.is_truthy() && !input_type_part.is_truthy() || container.is_falsy() && !input_type_part.is_falsy())
+        && (container.is_truthy() && !input_type_part.excludes_falsy() || container.is_falsy() && !input_type_part.is_falsy())
     {
         return false;
     }
@@ -998,6 +998,14 @@ pub(crate) fn can_be_identical(
         return true;
     }
 
+    // Pun: a `class-string<mixed>` may be any class-string
+    if let (TAtomic::Scalar(TScalar::ClassLikeString(first)), TAtomic::Scalar(TScalar::ClassLikeString(second))) =
+        (first_part, second_part)
+        && [first, second].iter().any(|name| matches!(name.constraint(), Some(TAtomic::Mixed(_))))
+    {
+        return true;
+    }
+
     // (class-string, string) overlap: when both sides are literal, the exact
     // class name must equal the exact string; otherwise they can overlap.
     if let (TAtomic::Scalar(TScalar::ClassLikeString(class_string)), TAtomic::Scalar(TScalar::String(string)))
@@ -1006,6 +1014,8 @@ pub(crate) fn can_be_identical(
     {
         return match (class_string, string.get_known_literal_value()) {
             (TClassLikeString::Literal { value }, Some(str_value)) => value.as_bytes().eq_ignore_ascii_case(str_value),
+            // Pun: GenericClassStringType::isSuperTypeOf() takes any constant string for a `class-string<mixed>`
+            (_, Some(_)) if matches!(class_string.constraint(), Some(TAtomic::Mixed(_))) => true,
             (_, Some(str_value)) if !is_valid_class_name(str_value) => false,
             (_, Some(str_value)) => {
                 let name = str_value.strip_prefix(b"\\").unwrap_or(str_value);
