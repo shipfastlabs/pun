@@ -487,6 +487,31 @@ fn unset_member<A: Arena>(
     (vec![atomic], false)
 }
 
+/// ArrayType::unsetOffset() on every member, for a plugin's by-reference out type.
+pub(crate) fn without_offset<A: Arena>(context: &mut Context<'_, '_, A>, array: &TUnion, offset: &TUnion) -> TUnion {
+    let mut members = Vec::new();
+    for atomic in array.types.iter().cloned() {
+        // AccessoryArrayListType::unsetOffset(): removing an integer key the list may hold takes its list-ness
+        let loses_list = matches!(&atomic, TAtomic::Array(TArray::List(list)) if list.known_elements.is_none())
+            && offset.types.iter().any(TAtomic::is_int);
+        members.extend(unset_member(context, atomic, offset).0.into_iter().map(|member| match member {
+            TAtomic::Array(TArray::List(list)) if loses_list => TAtomic::Array(TArray::Keyed(TKeyedArray {
+                callable: list.callable,
+                known_items: None,
+                parameters: Some((Arc::new(get_non_negative_int()), list.element_type)),
+                non_empty: false,
+                known_non_list: false,
+            })),
+            member => member,
+        }));
+    }
+    TUnion::from_vec(combiner::combine_preserving_array_shapes(
+        members,
+        context.codebase,
+        context.settings.combiner_options(),
+    ))
+}
+
 /// UnsetHandler's native virtual assignment, separate from its selected/PHPDoc writer.
 /// Each operand has already run, including key/argument writes. Bound this transfer to
 /// ordinary locals and one-level array offsets with normalized literal or integer keys.

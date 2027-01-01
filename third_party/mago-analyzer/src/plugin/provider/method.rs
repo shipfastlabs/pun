@@ -97,6 +97,18 @@ pub trait MethodReturnTypeProvider: Provider {
         Vec::new()
     }
 
+    /// For a `StaticMethodParameterOutTypeExtension` that only unsets an offset (Larastan's `Arr::pull()`): the
+    /// normalized keys the by-reference `parameter` (`$name`) loses in the call.
+    fn get_parameter_unset_offset(
+        &self,
+        _context: &ProviderContext<'_, '_, '_>,
+        _method: &[u8],
+        _invocation: &InvocationInfo<'_, '_, '_>,
+        _parameter: &[u8],
+    ) -> Option<TUnion> {
+        None
+    }
+
     fn get_return_type(
         &self,
         context: &ProviderContext<'_, '_, '_>,

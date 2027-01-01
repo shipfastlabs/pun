@@ -42,6 +42,39 @@ impl MethodReturnTypeProvider for ArrTypes {
         &TARGETS
     }
 
+    /// ArrPullParameterOutTypeExtension: the array `Arr::pull()` leaves behind.
+    fn get_parameter_unset_offset(
+        &self,
+        context: &ProviderContext<'_, '_, '_>,
+        method: &[u8],
+        invocation: &InvocationInfo<'_, '_, '_>,
+        parameter: &[u8],
+    ) -> Option<TUnion> {
+        if !method.eq_ignore_ascii_case(b"pull") || parameter != b"$array" {
+            return None;
+        }
+        let array = context.get_expression_type(invocation.get_argument(0, &[b"array"])?)?;
+        if !array.types.iter().all(|a| matches!(a, TAtomic::Array(_))) {
+            return None;
+        }
+        let key = context.get_expression_type(invocation.get_argument(1, &[b"key"])?)?;
+        // Arr::forget() may remove a "dot" path instead of the literal key
+        let lookups = find(context.codebase(), array, key)?;
+        if lookups.iter().any(|candidates| candidates.len() > 1) {
+            return None;
+        }
+        // unset() on a list mishandles numeric strings like '0', so the integer key is passed instead
+        Some(TUnion::from_vec(
+            key.types
+                .iter()
+                .map(|a| match a.get_literal_string_value() {
+                    Some(s) => string_key(&String::from_utf8_lossy(s)).to_atomic(),
+                    None => a.clone(),
+                })
+                .collect(),
+        ))
+    }
+
     fn get_return_type(
         &self,
         context: &ProviderContext<'_, '_, '_>,

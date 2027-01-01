@@ -70,17 +70,7 @@ tests/Type/data/relationship-query-callbacks.php:231
 tests/Type/data/relationship-query-callbacks.php:250
 tests/Type/data/relationship-query-callbacks.php:254
 tests/Type/data/relationship-query-callbacks.php:274
-# new in Larastan 3.11+: ArrPullParameterOutTypeExtension (the array `Arr::pull()` leaves) needs a method parameter-out
-# hook in Mago, and the `Arr::map()` stub is not ported
-tests/Type/data/arr-get-pull.php:111
-tests/Type/data/arr-get-pull.php:115
-tests/Type/data/arr-get-pull.php:119
-tests/Type/data/arr-get-pull.php:123
-tests/Type/data/arr-get-pull.php:131
-tests/Type/data/arr-get-pull.php:145
-tests/Type/data/arr-get-pull.php:149
-tests/Type/data/arr-get-pull.php:153
-tests/Type/data/arr-get-pull.php:160
+# a template inferred from a `(string)` cast of an int stays `decimal-int-string`, where PHPStan has `string`
 tests/Type/data/arr-map.php:25
 # new in Larastan 3.12+: ModelSerializationDynamicMethodReturnTypeExtension (`toArray()`/`attributesToArray()` shapes) is not ported
 tests/Type/data/model-serialization-l13.php:45

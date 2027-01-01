@@ -1412,6 +1412,18 @@ where
                 )
             }) {
                 out
+            } else if let Some(offset) = parameter_ref.get_name().and_then(|name| {
+                context.plugin_registry.get_method_parameter_unset_offset(
+                    context.codebase,
+                    context.source_file,
+                    block_context,
+                    artifacts,
+                    context.settings,
+                    invocation,
+                    name.0.as_bytes(),
+                )
+            }) {
+                crate::statement::unset::without_offset(context, &argument_type, &offset)
             } else if !block_context.flags.inside_loop()
                 && let Some(remaining) = remaining_after_shift_or_pop(&invocation.target, &argument_type)
             {

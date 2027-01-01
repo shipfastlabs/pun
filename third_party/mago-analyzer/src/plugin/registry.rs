@@ -1530,6 +1530,28 @@ impl PluginRegistry {
             })
     }
 
+    /// The first method provider's keys to unset from the by-reference `parameter` (`$name`).
+    pub(crate) fn get_method_parameter_unset_offset<'ctx>(
+        &self,
+        codebase: &'ctx CodebaseMetadata,
+        source_file: &'ctx File,
+        block_context: &BlockContext<'ctx>,
+        artifacts: &AnalysisArtifacts,
+        settings: &'ctx Settings,
+        invocation: &Invocation<'ctx, '_, '_>,
+        parameter: &[u8],
+    ) -> Option<TUnion> {
+        let Some(FunctionLikeIdentifier::Method(class, method)) = invocation.target.get_function_like_identifier()
+        else {
+            return None;
+        };
+        let context = ProviderContext::new(codebase, source_file, block_context, artifacts, settings);
+        let invocation = InvocationInfo::new(invocation);
+        self.get_method_provider_indices(class.as_bytes(), method.as_bytes()).into_iter().find_map(|index| {
+            self.method_providers[index].get_parameter_unset_offset(&context, method.as_bytes(), &invocation, parameter)
+        })
+    }
+
     /// The first function provider's type for `$this` inside an inline closure passed as `parameter` (`$name`).
     pub(crate) fn get_function_parameter_closure_this_type<'ctx>(
         &self,
