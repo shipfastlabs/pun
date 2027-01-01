@@ -498,10 +498,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/git/"):
             logins = [b"alice:s3cr3t/p@ss", b"private-token:gl-s3cr3t"]
-            path = os.path.join(self.server.dir, self.path[1:].split("?")[0])
+            root = os.path.join(self.server.dir, "git", "")
+            path = os.path.realpath(os.path.join(self.server.dir, self.path[1:].split("?")[0]))
             if self.headers.get("Authorization") not in ["Basic " + base64.b64encode(l).decode() for l in logins]:
                 return self.reply(401, {"WWW-Authenticate": 'Basic realm="git"'}, b"")
-            if not os.path.isfile(path):
+            if not path.startswith(root) or not os.path.isfile(path):
                 return self.reply(404, {}, b"")
             with open(path, "rb") as f:
                 return self.reply(200, {}, f.read())
