@@ -2029,6 +2029,13 @@ for a constant string. `$known::class === Missing::class` was reported as always
 
 `ttype/flags.rs` adds `UnionFlags::UNBOUND_TEMPLATE_UNION`. mago-analyzer's "An accumulator callback" sets and reads it.
 
+## `class-string<*>`
+
+- `ttype/builder.rs`: `class-string<*>` and `class-string<mixed>` (and the `interface-string` ones) are a class-string
+  of anything, as PHPStan's `TypeNodeResolver` takes them; Mago rejected a `mixed` parameter.
+
+`coverage/class-string-wildcard` covers it against PHPStan 2.3.5 at level 9.
+
 ## A patch's assertions replace all of them
 
 - `metadata/function_like.rs`: a patch that asserts anything replaces every assertion, as a stub's PHPDoc does in

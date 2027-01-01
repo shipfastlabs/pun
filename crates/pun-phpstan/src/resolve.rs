@@ -975,6 +975,8 @@ fn generic(base: &str, args: &[Node], scope: &dyn Scope) -> Type {
             _ => Type::Error,
         },
         "class-string" | "interface-string" => match types.as_slice() {
+            // `class-string<*>` is a class-string of anything
+            [Type::Wildcard] => Type::ClassString(Some(Box::new(explicit_mixed()))),
             [g] if g.is_object().yes()
                 || matches!(g, Type::Mixed { .. } | Type::Error)
                 || matches!(g, Type::Template(t) if matches!(t.bound, Type::Mixed { .. })) =>

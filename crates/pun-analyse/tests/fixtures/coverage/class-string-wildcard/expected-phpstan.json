@@ -1,0 +1,75 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "wildcard.php",
+   "line": 17,
+   "identifier": "return.unusedType",
+   "message": "Function ClassStringWildcard\\resolve() never returns null so it can be removed from the return type.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 26,
+   "identifier": "function.resultUnused",
+   "message": "Call to function ClassStringWildcard\\resolve() on a separate line has no effect.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 32,
+   "identifier": "function.resultUnused",
+   "message": "Call to function ClassStringWildcard\\resolve() on a separate line has no effect.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 32,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $class of function ClassStringWildcard\\resolve expects class-string<mixed>, string given.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 33,
+   "identifier": "function.resultUnused",
+   "message": "Call to function ClassStringWildcard\\resolve() on a separate line has no effect.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 34,
+   "identifier": "function.resultUnused",
+   "message": "Call to function ClassStringWildcard\\resolve() on a separate line has no effect.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 35,
+   "identifier": "new.resultUnused",
+   "message": "Call to new ClassStringWildcard\\Box() on a separate line has no effect.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 35,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $class of class ClassStringWildcard\\Box constructor expects class-string<mixed>, string given.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 36,
+   "identifier": "new.resultUnused",
+   "message": "Call to new ClassStringWildcard\\Box() on a separate line has no effect.",
+   "tip": null
+  },
+  {
+   "file": "wildcard.php",
+   "line": 37,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $classes of function ClassStringWildcard\\many expects array<class-string<mixed>>, array<int, string> given.",
+   "tip": null
+  }
+ ]
+}

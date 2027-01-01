@@ -1688,7 +1688,8 @@ fn get_class_string_type(
                         | TDerived::Intersection(_),
                     ) => class_strings
                         .push(TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::of_type(kind, constraint)))),
-                    TAtomic::Object(TObject::Any) => {
+                    // `class-string<*>` and `class-string<mixed>` are a class-string of anything
+                    TAtomic::Object(TObject::Any) | TAtomic::Mixed(_) => {
                         class_strings.push(TAtomic::Scalar(TScalar::ClassLikeString(TClassLikeString::any(kind))));
                     }
                     TAtomic::Callable(TCallable::Signature(signature)) if signature.is_closure() => {
