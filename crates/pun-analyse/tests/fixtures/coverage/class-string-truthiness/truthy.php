@@ -50,7 +50,7 @@ function f(string $c, string $s): int
 /** @param class-string $c */
 function g(string $c): bool
 {
-	return (bool) $c && strlen($c) > 0;
+	return (bool) $c && $c && strlen($c) > 0;
 }
 
 /** @param interface-string $i @param trait-string $t @param enum-string $e */
@@ -71,7 +71,7 @@ function nullable(?string $c): int
 		return 1;
 	}
 
-	return 2;
+	return $c ?: 2;
 }
 
 /** @param class-string<Foo> $c */
