@@ -539,6 +539,19 @@ fn build_prelude(php_version: u32) -> (CodebaseMetadata, SymbolReferences) {
             function.return_type_metadata = Some(TypeMetadata::new(reflected, span));
         }
     }
+    // Mago's stubs narrow `strrpos()`, `strripos()` and `ftell()` to `int<0, max>|false`; PHPStan's dynamic return
+    // type extension covers `strpos()` and the `mb_` ones only, so these have its `int|false`.
+    for name in ["strrpos", "strripos", "ftell"] {
+        if let Some(function) = metadata
+            .function_likes
+            .get_mut(&(mago_word::empty_word(), mago_word::word(name)))
+            && let Some(span) = function.return_type_metadata.as_ref().map(|t| t.span)
+            && let Some([variant]) = builtins.functions.get(name).map(|f| f.variants.as_slice())
+            && let Some(reflected) = crate::larastan::config::type_from_text(variant.ret.as_bytes())
+        {
+            function.return_type_metadata = Some(TypeMetadata::new(reflected, span));
+        }
+    }
     // `openssl_csr_new()`'s stub documents PHP 7's resource and leaves out `true`: its declaration has PHPStan's type.
     if let Some(function) = metadata
         .function_likes

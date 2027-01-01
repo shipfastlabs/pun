@@ -1,0 +1,47 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "position.php",
+   "line": 5,
+   "identifier": "missingType.parameter",
+   "message": "Function StrrposReturn\\position() has parameter $handle with no type specified.",
+   "tip": null
+  },
+  {
+   "file": "position.php",
+   "line": 7,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $offset of function substr expects int, int|false given.",
+   "tip": null
+  },
+  {
+   "file": "position.php",
+   "line": 8,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $offset of function substr expects int, int|false given.",
+   "tip": null
+  },
+  {
+   "file": "position.php",
+   "line": 9,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $offset of function substr expects int, int<0, max>|false given.",
+   "tip": null
+  },
+  {
+   "file": "position.php",
+   "line": 10,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $offset of function substr expects int, int<0, max>|false given.",
+   "tip": null
+  },
+  {
+   "file": "position.php",
+   "line": 11,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $offset of function substr expects int, int|false given.",
+   "tip": null
+  }
+ ]
+}
