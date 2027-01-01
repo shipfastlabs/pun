@@ -1,0 +1,44 @@
+{
+    "totals": {
+        "errors": 0,
+        "file_errors": 5
+    },
+    "files": {
+        "defaults.php": {
+            "errors": 5,
+            "messages": [
+                {
+                    "message": "Type stdClass in generic type TemplateDefaultArguments\\Box<stdClass, stdClass|null> in PHPDoc tag @param for parameter $box is not subtype of template type TModel of TemplateDefaultArguments\\Base of class TemplateDefaultArguments\\Box.",
+                    "line": 45,
+                    "ignorable": true,
+                    "identifier": "generics.notSubtype"
+                },
+                {
+                    "message": "Type stdClass|null in generic type TemplateDefaultArguments\\Box<stdClass, stdClass|null> in PHPDoc tag @param for parameter $box is not subtype of template type TResult of (TModel of TemplateDefaultArguments\\Base)|null = (TModel of TemplateDefaultArguments\\Base)|null of class TemplateDefaultArguments\\Box.",
+                    "line": 45,
+                    "ignorable": true,
+                    "identifier": "generics.notSubtype"
+                },
+                {
+                    "message": "Function TemplateDefaultArguments\\returned() should return TemplateDefaultArguments\\Box<TemplateDefaultArguments\\Child, TemplateDefaultArguments\\Child|null> but return statement is missing.",
+                    "line": 50,
+                    "ignorable": false,
+                    "identifier": "return.missing"
+                },
+                {
+                    "message": "PHPDoc tag @param for parameter $box with type TemplateDefaultArguments\\Box<TemplateDefaultArguments\\Child, TemplateDefaultArguments\\Child|null> is incompatible with native type stdClass.",
+                    "line": 55,
+                    "ignorable": true,
+                    "identifier": "parameter.phpDocType"
+                },
+                {
+                    "message": "PHPDoc tag @param for parameter $chain with type TemplateDefaultArguments\\Chain<int, int, list<int>> is incompatible with native type stdClass.",
+                    "line": 60,
+                    "ignorable": true,
+                    "identifier": "parameter.phpDocType"
+                }
+            ]
+        }
+    },
+    "errors": []
+}

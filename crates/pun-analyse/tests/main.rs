@@ -284,6 +284,7 @@ mod string_guarantees;
 mod strlen;
 mod stub_native_types;
 mod template_argument_marker_bounds;
+mod template_default_arguments;
 mod terminated_statement_scopes;
 mod ternary_arm_remainders;
 mod trait_constant_initializers;

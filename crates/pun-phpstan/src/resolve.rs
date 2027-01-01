@@ -1194,6 +1194,54 @@ pub fn key_or_value_of(t: &Type, value: bool) -> Type {
     }
 }
 
+/// The argument of the class's `i`th template: the one given, else its default with the class's own templates in it
+/// replaced by their arguments, so `Foo<3>` with `@template U of int = T` is `Foo<3, 3>`. `None` without either, and
+/// for a default that depends on itself. TypeNodeResolver::fillTemplateDefaults() as of PHPStan 2.4: 2.3 appends the
+/// default as written.
+fn template_argument(
+    class: &symbols::Class,
+    given: &[Type],
+    i: usize,
+    filling: &[usize],
+) -> Option<Type> {
+    if let Some(argument) = given.get(i) {
+        return Some(match argument {
+            Type::Projection(_, inner) => (**inner).clone(),
+            argument => argument.clone(),
+        });
+    }
+    if filling.contains(&i) {
+        return None;
+    }
+    let default = resolve_str(
+        class.templates.get(i)?.default.as_deref()?,
+        Some(&class.name),
+    );
+    Some(fill_own_templates(
+        &default,
+        class,
+        given,
+        &[filling, &[i]].concat(),
+    ))
+}
+
+/// `t` with the class's own templates replaced by their arguments. A template is never entered: its bound may name it.
+fn fill_own_templates(t: &Type, class: &symbols::Class, given: &[Type], filling: &[usize]) -> Type {
+    if let Type::Template(template) = t {
+        return (template.scope == format!("class {}", class.name))
+            .then(|| {
+                class
+                    .templates
+                    .iter()
+                    .position(|own| own.name == template.name)
+            })
+            .flatten()
+            .and_then(|i| template_argument(class, given, i, filling))
+            .unwrap_or_else(|| t.clone());
+    }
+    t.traverse(&|inner| fill_own_templates(inner, class, given, filling))
+}
+
 fn generic_object(base: &str, mut types: Vec<Type>, scope: &dyn Scope) -> Type {
     let main = identifier(base, scope);
     let class_name = match &main {
@@ -1208,12 +1256,8 @@ fn generic_object(base: &str, mut types: Vec<Type>, scope: &dyn Scope) -> Type {
         return Type::Object(class_name, types, false);
     };
     let iterable = main.is_iterable().yes();
-    let defaults: Vec<Type> = reflection
-        .templates
-        .iter()
-        .skip(types.len())
-        .filter_map(|t| t.default.as_deref())
-        .map(|d| resolve_str(d, Some(&class_name)))
+    let defaults: Vec<Type> = (types.len()..reflection.templates.len())
+        .filter_map(|i| template_argument(&reflection, &types, i, &[]))
         .collect();
     types.extend(defaults);
     if !reflection.templates.is_empty() {
