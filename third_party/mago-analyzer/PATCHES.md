@@ -6524,5 +6524,8 @@ of a union or an abstract sealed class, where `match` and `switch` need it to kn
   of it.
 - `statement/loop/mod.rs`: the key of a `foreach` over an object that is not iterable is `mixed`; Mago took it for a
   string. In a union the object adds nothing to the key and the value.
+- `reconciler/simple_assertion_reconciler.rs`: the array that `isset($m[$k])` makes of a `mixed` `$m` carries
+  `UnionFlags::ISSET_MIXED` (mago-codex's `ttype/flags.rs`), because PHPStan still reads `$m` as a `mixed` and checks
+  no key of it.
 
 `coverage/foreach-dim-fetch` covers it against PHPStan 2.3.5 at level 9.

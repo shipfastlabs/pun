@@ -46,6 +46,8 @@ impl UnionFlags {
     /// Pun: a `mixed` that stands for a union with a template nothing has bound yet, which PHPStan doesn't take for a
     /// `mixed` in arithmetic.
     pub const UNBOUND_TEMPLATE_UNION: UnionFlags = UnionFlags(1 << 17);
+    /// Pun: an array that stands for a `mixed` whose offset `isset()` found, which PHPStan still takes for a `mixed`.
+    pub const ISSET_MIXED: UnionFlags = UnionFlags(1 << 18);
 }
 
 impl UnionFlags {

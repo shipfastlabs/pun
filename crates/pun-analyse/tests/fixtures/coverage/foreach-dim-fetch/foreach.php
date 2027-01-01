@@ -67,3 +67,12 @@ function unions(array|\Countable $named, array|object $any): array
 
 	return $result;
 }
+
+function guarded(mixed $values): void
+{
+	foreach ($values as $key => $value) {
+		if (isset($values[$key])) {
+			echo $values[$key];
+		}
+	}
+}

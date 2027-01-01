@@ -2438,6 +2438,7 @@ where
 
     if new_var_type.is_mixed() {
         let mut result = get_mixed_keyed_array();
+        result.flags.insert(UnionFlags::ISSET_MIXED);
         result.set_possibly_undefined(
             new_var_type.possibly_undefined(),
             Some(new_var_type.possibly_undefined_from_try()),

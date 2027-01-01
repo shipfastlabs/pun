@@ -1,3 +1,4 @@
+use mago_codex::ttype::flags::UnionFlags;
 use mago_span::{HasSpan, Span};
 use mago_syntax::cst::*;
 use pun_phpstan::types::{Level, Type, is_super_type_of, union};
@@ -198,8 +199,13 @@ pub(super) fn allowed_keys(php_version: u32) -> Type {
     union(types)
 }
 
+/// Whether `e` is a `mixed` that the analyzer made an array because `isset()` found one of its offsets.
+fn isset_mixed(c: &Checker, e: &Expression) -> bool {
+    (c.types.get(&e.span())).is_some_and(|t| t.flags.contains(UnionFlags::ISSET_MIXED))
+}
+
 pub(in super::super) fn array_access(c: &mut Checker, a: &ArrayAccess) {
-    if c.level < 3 {
+    if c.level < 3 || isset_mixed(c, a.array) {
         return;
     }
     let allowed = allowed_keys(c.php_version);
