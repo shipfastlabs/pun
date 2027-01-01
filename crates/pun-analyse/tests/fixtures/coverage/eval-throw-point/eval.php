@@ -84,3 +84,23 @@ function includedAfterCall(string $file): void
 		echo $path;
 	}
 }
+
+function afterInclude(string $file): void
+{
+	try {
+		include $file;
+		$path = $file;
+	} catch (\Exception $e) {
+		echo $path;
+	}
+}
+
+function afterEval(string $code): void
+{
+	try {
+		eval($code);
+		$path = $code;
+	} catch (\Exception $e) {
+		echo $path;
+	}
+}

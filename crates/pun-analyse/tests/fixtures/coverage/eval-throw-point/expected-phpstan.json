@@ -28,6 +28,20 @@
    "identifier": "variable.undefined",
    "message": "Variable $path might not be defined.",
    "tip": null
+  },
+  {
+   "file": "eval.php",
+   "line": 94,
+   "identifier": "variable.undefined",
+   "message": "Variable $path might not be defined.",
+   "tip": null
+  },
+  {
+   "file": "eval.php",
+   "line": 104,
+   "identifier": "variable.undefined",
+   "message": "Undefined variable: $path",
+   "tip": null
   }
  ]
 }

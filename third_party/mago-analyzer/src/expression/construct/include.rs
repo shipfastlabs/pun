@@ -149,7 +149,8 @@ where
         true,
     )?;
 
-    // IncludeHandler: the included file may throw anything, from the scope after its argument
+    // IncludeHandler: the included file may define any variable, and may throw anything after it did
+    block_context.variable_state.after_extract_call = true;
     if block_context.flags.inside_try() {
         artifacts
             .variable_throw_scopes
@@ -158,7 +159,6 @@ where
             .insert(mago_word::word(b"Throwable"), block_context.variable_scope());
     }
 
-    block_context.variable_state.after_extract_call = true;
     artifacts.set_expression_type(&construct_span, get_mixed());
 
     Ok(())
