@@ -23,8 +23,8 @@ use mago_codex::ttype::{
 };
 use mago_span::HasSpan;
 use mago_syntax::cst::{
-    Access, ArgumentList, AssignmentOperator, Binary, BinaryOperator, Call, ClassLikeMemberSelector, Construct, Expression,
-    Literal, Statement, UnaryPrefix, UnaryPrefixOperator, Variable,
+    Access, ArgumentList, AssignmentOperator, Binary, BinaryOperator, Call, ClassLikeMemberSelector, Construct, Declare,
+    DeclareBody, Expression, Literal, Statement, UnaryPrefix, UnaryPrefixOperator, Variable,
 };
 use mago_word::WordMap;
 use mago_word::word;
@@ -200,6 +200,10 @@ pub(crate) fn before_statement(statement: &Statement<'_>, block: &mut BlockConte
             | Statement::Expression(_)
             | Statement::Return(_)
             | Statement::Unset(_)
+            // Pun: `echo` has no transfer of its own beyond its values', and a `declare(...)` without a body (the
+            // `strict_types` header) changes no scope state
+            | Statement::Echo(_)
+            | Statement::Declare(Declare { body: DeclareBody::Statement(Statement::Noop(_)), .. })
     ) {
         // Loop, reference and exceptional transfers are not implemented. Invalidation
         // happens BEFORE their children, so neither inner nor subsequent queries use stale state.
@@ -241,7 +245,8 @@ pub(crate) fn before_expression(expression: &Expression<'_>, block: &mut BlockCo
             if matches!(assignment.operator, AssignmentOperator::Coalesce(_)) {
                 while let Expression::ArrayAccess(access) = target { target = access.array; }
             }
-            matches!(assignment.operator, AssignmentOperator::Assign(_) | AssignmentOperator::Coalesce(_))
+            matches!(assignment.operator, AssignmentOperator::Assign(_) if destructuring(target))
+                || matches!(assignment.operator, AssignmentOperator::Assign(_) | AssignmentOperator::Coalesce(_))
                 && matches!(target, Expression::Variable(Variable::Direct(variable))
                     if variable.name != b"$this" && variable.name != b"$GLOBALS" && !variable.name.starts_with(b"$_")
                         && !block.references_in_scope.contains_key(&word(variable.name))
@@ -252,6 +257,8 @@ pub(crate) fn before_expression(expression: &Expression<'_>, block: &mut BlockCo
         Expression::Access(Access::NullSafeProperty(property)) => property.property.is_identifier(),
         Expression::ArrayAccess(_) | Expression::Array(_) | Expression::LegacyArray(_)
         | Expression::Construct(Construct::Isset(_)) | Expression::Closure(_) | Expression::ArrowFunction(_) => true,
+        // Pun: the thrown value keeps its native type; the throw has none, and the flow ends after it
+        Expression::Throw(_) => true,
         Expression::Instantiation(new) => matches!(new.class, Expression::Identifier(_))
             && new.argument_list.as_ref().is_none_or(|arguments| arguments.arguments.is_empty()),
         Expression::Call(Call::Method(call)) => call.method.is_identifier() && call.argument_list.arguments.is_empty(),
@@ -267,6 +274,11 @@ pub(crate) fn before_expression(expression: &Expression<'_>, block: &mut BlockCo
     if !supported {
         block.native_locals = None;
     }
+}
+
+/// Pun: a `[$a, $b] = ...` or `list(...)` target, whose writes the lane does not model.
+fn destructuring(target: &Expression<'_>) -> bool {
+    matches!(target, Expression::Array(_) | Expression::LegacyArray(_) | Expression::List(_))
 }
 
 pub(crate) fn after_expression<A: Arena>(
@@ -336,6 +348,10 @@ pub(crate) fn after_expression<A: Arena>(
             }
             value
         }
+        Expression::Assignment(assignment) if destructuring(assignment.lhs) => {
+            block.native_locals = None;
+            return;
+        }
         Expression::Assignment(assignment) => artifacts
             .get_rc_native_expression_type(assignment.rhs)
             .cloned(),
@@ -370,9 +386,16 @@ pub(crate) fn after_expression<A: Arena>(
             let Expression::Identifier(identifier) = new.class else { return };
             let name = word(context.resolved_names.get(identifier));
             let class = context.codebase.get_class_like_by_name(name);
-            class.filter(|class| class.kind.is_class() && class.template_types.is_empty()
+            class.filter(|class| class.kind.is_class()
                 && context.codebase.get_declaring_method(name.as_bytes(), b"__construct").is_none())
-                .map(|_| Rc::new(wrap_atomic(TAtomic::Object(TObject::Named(TNamedObject::new(name).with_is_exact(true))))))
+                .map(|class| {
+                    let mut object = TNamedObject::new(name).with_is_exact(true);
+                    if !class.template_types.is_empty() {
+                        object.type_parameters =
+                            Some(class.template_types.values().map(|template| template.constraint.clone()).collect());
+                    }
+                    Rc::new(wrap_atomic(TAtomic::Object(TObject::Named(object))))
+                })
         }
         _ => artifacts.get_rc_native_expression_type(expression).cloned(),
     };
@@ -494,8 +517,11 @@ fn method_type<A: Arena>(
     if named_object(&ty).is_some_and(|returned| returned.is_static) {
         return Some(wrap_atomic(TAtomic::Object(TObject::Named(TNamedObject::new(object.name)))));
     }
-    (scalar_type(&ty) || ty.is_void() || named_object(&ty.to_non_nullable()).is_some_and(|object| !object.is_static))
-        .then_some(ty)
+    (scalar_type(&ty)
+        || ty.is_void()
+        || ty.types.iter().all(|atomic| matches!(atomic, TAtomic::Array(_)))
+        || named_object(&ty.to_non_nullable()).is_some_and(|object| !object.is_static))
+    .then_some(ty)
 }
 
 pub(crate) type Locals = WordMap<Rc<TUnion>>;

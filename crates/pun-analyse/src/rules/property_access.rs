@@ -549,6 +549,16 @@ impl Checker<'_, '_> {
             .is_some_and(Option::is_some)
     }
 
+    /// Whether the `@var` tag that retyped `$this` names a class that does not exist. Mago keeps the class's own
+    /// `$this` then, where PHPStan calls on the unknown class (RuleLevelHelper's `class.notFound`, types::receivers).
+    pub(super) fn this_tagged_unknown(&self) -> bool {
+        matches!(
+            self.property_access.this_tags.last(),
+            Some(Some(pun_phpstan::types::Type::Object(name, ..)))
+                if matches!(self.class_like(name), super::reflection::Lookup::NotFound)
+        )
+    }
+
     /// Records the type a `@var` tag gives `$this`, and returns the type it had.
     pub(super) fn retype_this(
         &mut self,

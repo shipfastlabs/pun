@@ -360,7 +360,11 @@ impl Doc {
                     returns.push((rank, (tag.clone(), node)));
                 }
             } else if let Some(rank) = order(&VAR_TAGS, tag) {
-                if let Some((node, rest)) = type_value(value) {
+                // a `|` or `&` after the parsed type (`A|B&C $x`) is phpdoc-parser's parse error: the tag is invalid
+                if let Some((node, rest)) = type_value(value)
+                    && !rest.starts_with(b"|")
+                    && !rest.starts_with(b"&")
+                {
                     let name = rest
                         .strip_prefix(b"$")
                         .map(|n| {

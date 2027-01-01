@@ -153,6 +153,8 @@ pub(super) struct Inferred {
     pub(super) variables: variables::Observations,
     pub(super) variable_writes: HashMap<Span, mago_analyzer::variable_flow::VariableWritesNode>,
     pub(super) property_initializations: HashMap<Span, PropertyInitializationCertainty>,
+    /// A variable's types before a statement whose `@var` tag names it (`var_tags::named_tags()`).
+    pub(super) var_tag_reads: HashMap<(Span, String), super::var_tags::VarRead>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -168,6 +170,7 @@ struct Observed<'a> {
     variables: Variables,
     initializations: Vec<(Span, PropertyInitializationRequest)>,
     by_ref: Vec<(Span, Vec<Vec<u8>>)>,
+    var_tags: Vec<(Span, Vec<String>)>,
     extensions: &'a [&'a dyn crate::AnalyseExtension],
     trait_class: Option<&'a str>,
     template_arguments: bool,
@@ -175,10 +178,12 @@ struct Observed<'a> {
 
 pub(super) fn infer(run: &Run<'_, '_>, request: Request<'_>) -> Inferred {
     let Run {
+        file,
         program,
         names,
         codebase,
         php_version,
+        comments,
         ..
     } = *run;
     let level = request.level;
@@ -205,6 +210,12 @@ pub(super) fn infer(run: &Run<'_, '_>, request: Request<'_>) -> Inferred {
         Vec::new()
     };
     wanted.extend(by_ref.iter().map(|(body, _)| *body));
+    let var_tags = if level >= 2 {
+        super::var_tags::tagged_variables(program, &file.contents, comments)
+    } else {
+        Vec::new()
+    };
+    wanted.extend(var_tags.iter().map(|(statement, _)| *statement));
     analyse_observed(
         run,
         Observed {
@@ -214,6 +225,7 @@ pub(super) fn infer(run: &Run<'_, '_>, request: Request<'_>) -> Inferred {
             variables: Variables::Observe,
             initializations,
             by_ref,
+            var_tags,
             extensions: request.extensions,
             trait_class: request.trait_class,
             template_arguments: run.switches.contains(Switches::TEMPLATE_ARGUMENTS),
@@ -231,6 +243,7 @@ pub(super) fn analyse(run: &Run<'_, '_>, wanted: Vec<Span>, watched: Vec<Span>) 
             variables: Variables::Skip,
             initializations: Vec::new(),
             by_ref: Vec::new(),
+            var_tags: Vec::new(),
             extensions: &[],
             trait_class: None,
             template_arguments: false,
@@ -292,6 +305,7 @@ fn analyse_observed(run: &Run<'_, '_>, observed: Observed<'_>) -> Inferred {
         variables: observe_variables,
         initializations,
         by_ref,
+        var_tags,
         extensions,
         trait_class,
         template_arguments,
@@ -374,6 +388,13 @@ fn analyse_observed(run: &Run<'_, '_>, observed: Observed<'_>) -> Inferred {
     if let Some(o) = &param_out {
         registry.register_statement_hook(o.clone());
         registry.register_expression_hook(o.clone());
+    }
+    let var_tag_reads = (!var_tags.is_empty()).then(|| super::var_tags::Reads {
+        statements: Arc::new(var_tags.into_iter().collect()),
+        found: Arc::default(),
+    });
+    if let Some(reads) = &var_tag_reads {
+        registry.register_statement_hook(reads.clone());
     }
     let mut settings = Settings::new(crate::codebase::php_version(php_version));
     settings.pollute_scope_with_loop_initial_assignments =
@@ -489,6 +510,14 @@ fn analyse_observed(run: &Run<'_, '_>, observed: Observed<'_>) -> Inferred {
             .into_iter()
             .map(|call| (call, Tri::Yes)),
     );
+    if let Some(reads) = var_tag_reads {
+        inferred.var_tag_reads = std::mem::take(
+            &mut *reads
+                .found
+                .lock()
+                .expect("no hook panics while holding the lock"),
+        );
+    }
     Inferred {
         types,
         defined: found.defined,

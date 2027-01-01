@@ -1041,7 +1041,8 @@ pub fn resolve_late(t: &Type) -> Type {
     t
 }
 
-fn offset_value(t: &Type, o: &Type) -> Option<Type> {
+/// The type read at offset `o` of `t`, `ErrorType` where there is none.
+pub fn offset_value(t: &Type, o: &Type) -> Option<Type> {
     let key = array_key(o.clone());
     Some(match t.unreasoned() {
         Type::Mixed { explicit } | Type::SubtractedMixed { explicit, .. } => Type::Mixed {
@@ -1049,6 +1050,14 @@ fn offset_value(t: &Type, o: &Type) -> Option<Type> {
         },
         Type::Error => Type::Mixed { explicit: false },
         Type::ConstArray(a) => {
+            // a union of keys reads the union of their values
+            if let Type::Union(keys) = &key {
+                let values = keys
+                    .iter()
+                    .map(|key| offset_value(t, key))
+                    .collect::<Option<Vec<_>>>()?;
+                return Some(union(values));
+            }
             if !matches!(key, Type::ConstInt(_) | Type::ConstString(_)) {
                 return None;
             }

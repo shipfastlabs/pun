@@ -366,9 +366,13 @@ where
         block_context.native_locals = if matches!(function_like_metadata.kind,
             FunctionLikeKind::Closure | FunctionLikeKind::ArrowFunction)
         {
-            block_context.native_locals.take().zip(parameters).map(|(mut captures, parameters)| {
-                captures.extend(parameters);
-                captures
+            // Pun: a closure in a scope without native state still knows its parameters' native types; a read of a
+            // captured variable the closure has no native type for ends its native state there, as any unknown read
+            let captures = block_context.native_locals.take();
+            parameters.map(|parameters| {
+                let mut locals = captures.unwrap_or_default();
+                locals.extend(parameters);
+                locals
             })
         } else {
             parameters

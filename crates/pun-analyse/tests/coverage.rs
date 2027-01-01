@@ -12,8 +12,7 @@ type Key = (String, i64, String, String, Option<String>);
 
 const GAPS: &[(&str, &str, i64, &str)] = &[
     ("var_names", "vars.php", 84, "varTag.variableNotFound"),
-    // VarTagChangedExpressionTypeRule (but for `$this`) and the foreach/static paths of VarTagTypeRuleHelper are not
-    // ported.
+    // `@var` checks Pun doesn't report yet.
     ("var_names", "vars.php", 49, "varTag.nativeType"),
     ("var_names", "vars.php", 155, "varTag.nativeType"),
     ("var_names", "vars.php", 213, "varTag.nativeType"),
@@ -21,7 +20,6 @@ const GAPS: &[(&str, &str, i64, &str)] = &[
     // call condition.
     ("var_names", "vars.php", 324, "varTag.nativeType"),
     ("var_names", "vars.php", 408, "varTag.nativeType"),
-    ("level2", "class_tags.php", 60, "varTag.nativeType"),
     ("level4-unused", "src/labels.php", 5, "void.pure"),
     ("strict-operators", "operators.php", 95, "void.pure"),
     ("types", "types.php", 72, "void.pure"),

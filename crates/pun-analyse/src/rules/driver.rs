@@ -660,6 +660,7 @@ fn checker<'a, 'arena>(
         variables,
         variable_writes,
         property_initializations,
+        var_tag_reads,
     } = infer(
         &run,
         super::infer::Request {
@@ -739,6 +740,7 @@ fn checker<'a, 'arena>(
         namespaces: Vec::new(),
         magic_defaults: HashSet::new(),
         literal_class_names: super::types::literal_class_names(program),
+        var_tag_reads,
         walk: super::Walk::FIRST_STATEMENT,
         declares_not_first: Vec::new(),
         decls: Vec::new(),

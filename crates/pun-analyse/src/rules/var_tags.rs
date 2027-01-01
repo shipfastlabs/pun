@@ -1,7 +1,14 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use mago_analyzer::plugin::{
+    HookAction, HookContext, HookResult, Provider, ProviderMeta, StatementHook,
+};
+use mago_codex::ttype::union::TUnion;
 use mago_span::{HasSpan, Position, Span};
 use mago_syntax::cst::*;
 use mago_syntax::walker::MutWalker;
-use pun_phpstan::resolve::{resolve_late, resolve_str};
+use pun_phpstan::resolve::{offset_value, resolve_late, resolve_str};
 use pun_phpstan::types::{
     Template, Tri, Type, is_super_type_of, mixed, recommended_level, to_phpdoc_fully_qualified,
 };
@@ -237,14 +244,45 @@ impl<'ast, 'arena> MutWalker<'ast, 'arena, ()> for Assigned<'_> {
     }
 
     fn walk_in_statement_expression(&mut self, s: &'ast ExpressionStatement<'arena>, (): &mut ()) {
+        let value = match s.expression {
+            Expression::Assignment(a) => a.rhs,
+            Expression::Throw(t) => t.exception,
+            _ => return,
+        };
         if self.level >= 2
-            && let Expression::Assignment(a) = s.expression
             && self
                 .comments
                 .doc_before(self.contents, s.span().start.offset as usize)
                 .is_some()
         {
-            self.spans.push(assigned_expression(a.rhs).span());
+            self.spans.push(assigned_expression(value).span());
+        }
+    }
+
+    fn walk_in_static(&mut self, st: &'ast Static<'arena>, (): &mut ()) {
+        if self.level >= 2
+            && self
+                .comments
+                .doc_before(self.contents, st.span().start.offset as usize)
+                .is_some()
+        {
+            for item in &st.items {
+                if let StaticItem::Concrete(item) = item {
+                    self.spans.push(item.value.span());
+                }
+            }
+        }
+    }
+
+    fn walk_in_return(&mut self, r: &'ast Return<'arena>, (): &mut ()) {
+        if self.level >= 2
+            && let Some(value) = r.value
+            && self
+                .comments
+                .doc_before(self.contents, r.span().start.offset as usize)
+                .is_some()
+        {
+            self.spans.push(assigned_expression(value).span());
         }
     }
 
@@ -343,30 +381,164 @@ fn var_tag_types(c: &Checker, at: Span) -> (Vec<(String, Type)>, Vec<Type>) {
 /// `processAssign()` once its variable-name checks pass): the `@var` type has to be a subtype of the
 /// assigned expression's native type.
 pub(super) fn assignment(c: &mut Checker, at: Span, lhs: &Expression, rhs: &Expression) {
-    let Expression::Variable(Variable::Direct(v)) = lhs else {
-        return;
+    let mut names = Vec::new();
+    target_names(lhs, &mut names);
+    let rhs = assigned_expression(rhs);
+    match lhs {
+        Expression::Variable(Variable::Direct(_)) => {
+            let Some(var_tag) = tag_for(c, at, lhs, names.len()) else {
+                return;
+            };
+            check_expr_type(c, at, rhs, &var_tag);
+        }
+        _ => {
+            let native = native_type(c, rhs);
+            let phpdoc = c.phpstan_type(rhs);
+            destructured(c, at, lhs, (native, phpdoc), names.len());
+        }
+    }
+}
+
+/// `WrongVariableNameInVarTagRule::processStatic()`'s checkVarType() for each static variable with a default.
+pub(super) fn statics(c: &mut Checker, at: Span, items: &Static) {
+    let count = items.items.len();
+    for item in &items.items {
+        if let StaticItem::Concrete(item) = item
+            && let Some(var_tag) = tag_named(c, at, &item.variable.name[1..], count)
+        {
+            check_expr_type(c, at, item.value, &var_tag);
+        }
+    }
+}
+
+/// VarTagTypeRuleHelper::checkVarType() for a `list()` or `[...]` target: each variable's tag against the value's
+/// offset.
+fn destructured(
+    c: &mut Checker,
+    at: Span,
+    target: &Expression,
+    value: (Option<Type>, Option<Type>),
+    count: usize,
+) {
+    let elements = match target {
+        Expression::Array(Array { elements, .. })
+        | Expression::LegacyArray(LegacyArray { elements, .. })
+        | Expression::List(List { elements, .. }) => elements,
+        Expression::Variable(Variable::Direct(_)) => {
+            let Some(var_tag) = tag_for(c, at, target, count) else {
+                return;
+            };
+            check_types(c, at, None, value.0, |_| value.1, &var_tag);
+            return;
+        }
+        _ => return,
     };
-    let name = String::from_utf8_lossy(&v.name[1..]);
+    for (i, element) in elements.iter().enumerate() {
+        let (key, target) = match element {
+            ArrayElement::KeyValue(item) => (c.phpstan_type(item.key), item.value),
+            ArrayElement::Value(item) => (Some(Type::ConstInt(i as i64)), item.value),
+            _ => continue,
+        };
+        let Some(key) = key else {
+            continue;
+        };
+        let at_key = |t: &Option<Type>| {
+            t.as_ref()
+                .and_then(|t| declared::with_classes(c, || offset_value(t, &key)))
+        };
+        let value = (at_key(&value.0), at_key(&value.1));
+        destructured(c, at, target, value, count);
+    }
+}
+
+fn target_names(target: &Expression, names: &mut Vec<String>) {
+    match target {
+        Expression::Variable(Variable::Direct(v)) => {
+            names.push(String::from_utf8_lossy(&v.name[1..]).into_owned());
+        }
+        Expression::Array(Array { elements, .. })
+        | Expression::LegacyArray(LegacyArray { elements, .. })
+        | Expression::List(List { elements, .. }) => {
+            for element in elements {
+                match element {
+                    ArrayElement::KeyValue(item) => target_names(item.value, names),
+                    ArrayElement::Value(item) => target_names(item.value, names),
+                    _ => {}
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn tag_for(c: &Checker, at: Span, variable: &Expression, count: usize) -> Option<Type> {
+    let Expression::Variable(Variable::Direct(v)) = variable else {
+        return None;
+    };
+    tag_named(c, at, &v.name[1..], count)
+}
+
+/// The tag naming the variable, or the tag without a name when the statement writes only that variable.
+fn tag_named(c: &Checker, at: Span, name: &[u8], count: usize) -> Option<Type> {
+    let name = String::from_utf8_lossy(name);
     let (named, unnamed) = var_tag_types(c, at);
-    let var_tag = match named.into_iter().find(|(n, _)| *n == name) {
-        Some((_, ty)) => ty,
-        None => match unnamed.into_iter().next() {
-            Some(ty) => ty,
-            None => return,
-        },
-    };
-    let expr = assigned_expression(rhs);
-    let class = c.class_scope().map(declared::original_name);
-    let tag = resolve_late(&var_tag);
-    // Mago tracks native types for a subset of expressions only (method calls have none); without one, only the
-    // PHPDoc check below runs
+    match named.into_iter().find(|(n, _)| *n == name) {
+        Some((_, ty)) => Some(ty),
+        None if count == 1 => unnamed.into_iter().next(),
+        None => None,
+    }
+}
+
+/// The expression's native type: Mago's where its lane follows, and for a value PHPStan prices without the scope
+/// (`priceConstantExpr()`: a literal or constant, and here a `new` or a closure), its type.
+fn native_type(c: &Checker, expr: &Expression) -> Option<Type> {
     if let Some(native) = c.native_types.get(&expr.span()) {
-        let native = c.phpstan_type_from_in(expr, native, &c.native_types);
+        return Some(c.phpstan_type_from_in(expr, native, &c.native_types));
+    }
+    matches!(
+        expr,
+        Expression::Literal(_)
+            | Expression::ConstantAccess(_)
+            | Expression::Access(Access::ClassConstant(_))
+            | Expression::Instantiation(_)
+            | Expression::Closure(_)
+            | Expression::ArrowFunction(_)
+    )
+    .then(|| c.phpstan_type(expr))
+    .flatten()
+}
+
+/// VarTagTypeRuleHelper::checkExprType(): the `@var` type has to be a subtype of the expression's native type, and
+/// with reportWrongPhpDocTypeInVarTag of its PHPDoc type too. `at` is where the error is reported.
+fn check_expr_type(c: &mut Checker, at: Span, expr: &Expression, var_tag: &Type) {
+    // without a native type, only the PHPDoc check runs
+    let native = native_type(c, expr);
+    check_types(c, at, Some(expr), native, |c| c.phpstan_type(expr), var_tag);
+}
+
+/// The two checks of VarTagTypeRuleHelper::checkExprType() on the expression's native type and, with
+/// reportWrongPhpDocTypeInVarTag (strict-rules turns it on), its PHPDoc type. `expr` is None for a variable the tag
+/// retypes (`named_tags()`).
+fn check_types(
+    c: &mut Checker,
+    at: Span,
+    expr: Option<&Expression>,
+    native: Option<Type>,
+    phpdoc: impl FnOnce(&Checker) -> Option<Type>,
+    var_tag: &Type,
+) {
+    let class = c.class_scope().map(declared::original_name);
+    let tag = resolve_late(var_tag);
+    let valid = |ty: &Type| match expr {
+        Some(expr) => valid_super_type_of_expr(expr, ty, &tag, class.as_deref()),
+        None => valid_super_type(ty, &tag, class.as_deref(), 0),
+    };
+    if let Some(native) = native {
         let message = declared::with_classes(c, || {
-            if valid_super_type_of_expr(expr, &native, &tag, class.as_deref()).yes() {
+            if valid(&native).yes() {
                 return None;
             }
-            let level = recommended_level(&native, Some(&var_tag));
+            let level = recommended_level(&native, Some(var_tag));
             Some(format!(
                 "PHPDoc tag @var with type {} is not subtype of native type {}.",
                 var_tag.describe(level),
@@ -378,18 +550,20 @@ pub(super) fn assignment(c: &mut Checker, at: Span, lhs: &Expression, rhs: &Expr
             return;
         }
     }
-    // reportWrongPhpDocTypeInVarTag (strict-rules turns it on): the tag against the expression's PHPDoc type too
-    if !c.on(super::Switches::WRONG_PHP_DOC_TYPE_IN_VAR_TAG) {
+    // a tag naming PHPStan's own types is checked against the PHPDoc type too (the `phpstanApi.varTagAssumption`
+    // that may follow is unsupported, mapping.toml)
+    let phpstan_type = contains_phpstan_type(c, var_tag);
+    if !phpstan_type && !c.on(super::Switches::WRONG_PHP_DOC_TYPE_IN_VAR_TAG) {
         return;
     }
-    let Some(ty) = c.phpstan_type(expr) else {
+    let Some(ty) = phpdoc(c) else {
         return;
     };
     let message = declared::with_classes(c, || {
-        if valid_super_type_of_expr(expr, &ty, &tag, class.as_deref()).yes() {
+        if valid(&ty).yes() {
             return None;
         }
-        let level = recommended_level(&ty, Some(&var_tag));
+        let level = recommended_level(&ty, Some(var_tag));
         Some(format!(
             "PHPDoc tag @var with type {} is not subtype of type {}.",
             var_tag.describe(level),
@@ -399,6 +573,187 @@ pub(super) fn assignment(c: &mut Checker, at: Span, lhs: &Expression, rhs: &Expr
     if let Some(message) = message {
         c.report(at, "varTag.type", message, None);
     }
+}
+
+/// VarTagTypeRuleHelper::containsPhpStanType(): an object of a subclass of `PHPStan\Type\Type` in the tag's type.
+fn contains_phpstan_type(c: &Checker, ty: &Type) -> bool {
+    let parts = match ty {
+        Type::Union(parts) | Type::Benevolent(parts) => parts.as_slice(),
+        ty => std::slice::from_ref(ty),
+    };
+    parts.iter().flat_map(Type::object_class_names).any(|name| {
+        !name.eq_ignore_ascii_case("PHPStan\\Type\\Type")
+            && c.codebase
+                .is_instance_of(name.as_bytes(), b"PHPStan\\Type\\Type")
+    })
+}
+
+/// `StatementsHandler::processStmtVarAnnotation()` for a `@var` tag that names a variable other than `$this` and the
+/// one the statement assigns: when the tag changes the variable's type, VarTagChangedExpressionTypeRule checks the tag
+/// against the variable's native type before the statement (`tagged_variables()` asks for both types).
+pub(super) fn named_tags(c: &mut Checker, s: &Statement) {
+    if c.level < 2 {
+        return;
+    }
+    let (named, _) = var_tag_types(c, s.span());
+    for (name, tag) in named {
+        let Some(read) = c.var_tag_reads.get(&(s.span(), name)) else {
+            continue;
+        };
+        // a variable that does not exist before the statement is not retyped
+        let Some(ty) = read.ty.as_ref().map(|ty| c.to_phpstan(ty)) else {
+            continue;
+        };
+        if ty == tag {
+            continue;
+        }
+        let native = read.native.as_ref().map(|native| c.to_phpstan(native));
+        check_types(c, s.span(), None, native, |_| Some(ty), &tag);
+    }
+}
+
+/// A variable's type and native type before a statement whose `@var` tag names it.
+pub(super) struct VarRead {
+    ty: Option<TUnion>,
+    native: Option<TUnion>,
+}
+
+/// The statements other than a foreach, static or global whose `@var` tags name a variable besides `$this` and the
+/// variable the statement assigns, with those names (`named_tags()`).
+pub(super) fn tagged_variables(
+    program: &Program,
+    contents: &[u8],
+    comments: &super::Comments,
+) -> Vec<(Span, Vec<String>)> {
+    struct Tagged<'c> {
+        contents: &'c [u8],
+        comments: &'c super::Comments,
+        found: Vec<(Span, Vec<String>)>,
+    }
+    impl<'ast, 'arena> MutWalker<'ast, 'arena, ()> for Tagged<'_> {
+        fn walk_in_statement(&mut self, s: &'ast Statement<'arena>, (): &mut ()) {
+            if matches!(
+                s,
+                Statement::Foreach(_)
+                    | Statement::Static(_)
+                    | Statement::Global(_)
+                    | Statement::Class(_)
+                    | Statement::Interface(_)
+                    | Statement::Trait(_)
+                    | Statement::Enum(_)
+                    | Statement::Function(_)
+                    | Statement::Constant(_)
+            ) {
+                return;
+            }
+            let assigned = match s {
+                Statement::Expression(ExpressionStatement {
+                    expression: Expression::Assignment(a),
+                    ..
+                }) if a.operator.is_assign() => match a.lhs {
+                    Expression::Variable(Variable::Direct(v)) => Some(&v.name[1..]),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let mut names: Vec<String> = Vec::new();
+            let mut offset = s.span().start.offset as usize;
+            while let Some((raw, entry)) = self.comments.doc_before(self.contents, offset) {
+                offset = raw.as_ptr() as usize - self.contents.as_ptr() as usize;
+                for (_, name, _) in &entry.doc.vars {
+                    if !name.is_empty()
+                        && name != "this"
+                        && assigned != Some(name.as_bytes())
+                        && !names.contains(name)
+                    {
+                        names.push(name.clone());
+                    }
+                }
+            }
+            if !names.is_empty() {
+                self.found.push((s.span(), names));
+            }
+        }
+    }
+    let mut w = Tagged {
+        contents,
+        comments,
+        found: Vec::new(),
+    };
+    w.walk_program(program, &mut ());
+    w.found
+}
+
+/// Reads each tagged variable's type and native type before its statement runs.
+#[derive(Clone)]
+pub(super) struct Reads {
+    pub(super) statements: Arc<HashMap<Span, Vec<String>>>,
+    pub(super) found: Arc<Mutex<HashMap<(Span, String), VarRead>>>,
+}
+
+impl Provider for Reads {
+    fn meta() -> &'static ProviderMeta {
+        static META: ProviderMeta = ProviderMeta::new(
+            "pun-var-tag-reads",
+            "var-tag-reads",
+            "variables a @var tag retypes",
+        );
+        &META
+    }
+}
+
+impl StatementHook for Reads {
+    fn before_statement(
+        &self,
+        s: &Statement<'_>,
+        context: &mut HookContext<'_, '_>,
+    ) -> HookResult<HookAction> {
+        if let Some(names) = self.statements.get(&s.span()) {
+            let mut found = self
+                .found
+                .lock()
+                .expect("no hook panics while holding the lock");
+            for name in names {
+                let variable = format!("${name}");
+                found.insert(
+                    (s.span(), name.clone()),
+                    VarRead {
+                        ty: context
+                            .get_variable_type(variable.as_bytes())
+                            .map(|ty| (**ty).clone()),
+                        native: context
+                            .get_native_variable_type(variable.as_bytes())
+                            .cloned(),
+                    },
+                );
+            }
+        }
+        Ok(HookAction::Continue)
+    }
+}
+
+/// `StatementsHandler::emitVarTagChangedNode()`: a single `@var` tag without a variable name above a `return` or a
+/// `throw` retypes the returned or thrown expression, and VarTagChangedExpressionTypeRule checks the tag against it.
+pub(super) fn default_expression(c: &mut Checker, s: &Statement) {
+    let expr = match s {
+        Statement::Return(Return {
+            value: Some(value), ..
+        }) => *value,
+        Statement::Expression(ExpressionStatement {
+            expression: Expression::Throw(t),
+            ..
+        }) => t.exception,
+        _ => return,
+    };
+    if c.level < 2 {
+        return;
+    }
+    let (_, unnamed) = var_tag_types(c, s.span());
+    let [var_tag] = unnamed.as_slice() else {
+        return;
+    };
+    let expr = assigned_expression(expr);
+    check_expr_type(c, expr.span(), expr, &var_tag.clone());
 }
 
 /// `StatementsHandler::processStmtVarAnnotation()` for a `@var` tag that names `$this` above a statement other than

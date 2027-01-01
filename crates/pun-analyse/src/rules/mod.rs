@@ -293,6 +293,7 @@ pub(crate) struct Checker<'a, 'arena> {
     magic_defaults: HashSet<Span>,
     /// `$value::class` fetches, which PHPStan types as a literal string (`types::literal_class_names`)
     literal_class_names: HashSet<Span>,
+    var_tag_reads: HashMap<(Span, String), var_tags::VarRead>,
     declares_not_first: Vec<Span>,
     decls: Vec<declarations::Decl>,
     immutable: HashMap<String, bool>,

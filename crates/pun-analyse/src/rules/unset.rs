@@ -593,6 +593,7 @@ mod tests {
             namespaces: Vec::new(),
             magic_defaults: Default::default(),
             literal_class_names: Default::default(),
+            var_tag_reads: Default::default(),
             walk: crate::rules::Walk::FIRST_STATEMENT,
             declares_not_first: Vec::new(),
             decls: Vec::new(),

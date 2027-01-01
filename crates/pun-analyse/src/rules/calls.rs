@@ -144,7 +144,7 @@ pub(super) fn check_this_method<'arena>(
         return;
     };
     // a `@var` tag retyped `$this`: the call is checked on its type (types::receivers)
-    if v.name != b"$this" || c.this_retyped(object) {
+    if v.name != b"$this" || c.this_retyped(object) || c.this_tagged_unknown() {
         return;
     }
     let Some(class) = c.class_scope() else {

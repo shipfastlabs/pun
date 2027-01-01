@@ -138,6 +138,14 @@ impl<'ast, 'arena> Analyzable<'ast, 'arena> for Statement<'arena> {
                 });
 
                 populate_docblock_variables_keeping(context, block_context, artifacts, &loop_variables);
+            } else if matches!(self, Statement::Return(_))
+                || matches!(self, Statement::Expression(ExpressionStatement { expression, .. })
+                    if matches!(unwrap_expression(expression), Expression::Throw(_)))
+            {
+                // Pun: StatementsHandler::processStmtVarAnnotation() retypes the returned or thrown value, after
+                // which the flow ends, and VarTagChangedExpressionTypeRule checks the tag against the value's
+                // native type in the scope before the tag: the native lane keeps the value's own native type.
+                populate_docblock_variables_excluding(context, block_context, artifacts, true, &[], true);
             } else {
                 populate_docblock_variables(context, block_context, artifacts, true);
             }

@@ -437,6 +437,7 @@ pub(super) fn statement(c: &mut Checker, s: &Statement) {
                 "static variable",
                 &mut errors,
             );
+            super::var_tags::statics(c, s.span(), st);
         }
         Statement::Global(g) => {
             let mut vars: Vec<String> = Vec::new();

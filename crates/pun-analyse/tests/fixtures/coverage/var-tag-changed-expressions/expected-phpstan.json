@@ -1,0 +1,33 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "changed.php",
+   "line": 8,
+   "identifier": "varTag.nativeType",
+   "message": "PHPDoc tag @var with type string is not subtype of native type Exception.",
+   "tip": null
+  },
+  {
+   "file": "changed.php",
+   "line": 23,
+   "identifier": "varTag.nativeType",
+   "message": "PHPDoc tag @var with type array<string> is not subtype of native type string.",
+   "tip": null
+  },
+  {
+   "file": "changed.php",
+   "line": 23,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (array<string>) of echo cannot be converted to string.",
+   "tip": null
+  },
+  {
+   "file": "changed.php",
+   "line": 31,
+   "identifier": "varTag.variableNotFound",
+   "message": "Variable $missing in PHPDoc tag @var does not exist.",
+   "tip": null
+  }
+ ]
+}
