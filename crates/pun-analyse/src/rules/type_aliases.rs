@@ -10,7 +10,7 @@ use mago_span::Span;
 use pun_phpstan::phpdoc::{self, Node, TagValue, TemplateTag};
 use pun_phpstan::resolve::{GenericAlias, Scope, resolve_in};
 use pun_phpstan::symbols;
-use pun_phpstan::types::{Level, NeverKind, Type};
+use pun_phpstan::types::{Level, NeverKind, Type, constant_access_class};
 
 use super::declared::{class_scope, doc_at, original_name, with_classes};
 use super::doc::NameScope;
@@ -448,7 +448,7 @@ fn referenced_classes(ty: &Type) -> Vec<String> {
         | Type::Static(name, _)
         | Type::This(name)
         | Type::EnumCase(name, _)
-            if !out.contains(name) =>
+            if constant_access_class(t).is_none() && !out.contains(name) =>
         {
             out.push(name.clone());
         }

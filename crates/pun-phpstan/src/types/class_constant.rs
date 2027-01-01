@@ -36,9 +36,14 @@ fn resolvable(inner: &Type) -> bool {
     !matches!(inner, Type::Static(..) | Type::This(_)) && !contains_template(inner)
 }
 
+/// The class type of the constant access `t`.
+pub fn constant_access_class(t: &Type) -> Option<&Type> {
+    parts(t).map(|(inner, ..)| inner)
+}
+
 /// Whether `t` is a constant access whose class is not known yet.
 pub fn is_deferred_class_constant(t: &Type) -> bool {
-    parts(t).is_some_and(|(inner, ..)| !resolvable(inner))
+    constant_access_class(t).is_some_and(|inner| !resolvable(inner))
 }
 
 /// `withNativeType()`
@@ -54,7 +59,7 @@ pub(super) fn with_native_type(t: Type, native: Type) -> Type {
 }
 
 /// `getResult()`: ClassConstantPatternResolver::resolve(), what the queries of a constant access ask.
-pub(super) fn class_constant_result(t: &Type) -> Option<Type> {
+pub(crate) fn class_constant_result(t: &Type) -> Option<Type> {
     let (inner, pattern, native) = parts(t)?;
     let result = resolve_constants(inner, pattern);
     Some(match native {

@@ -725,3 +725,17 @@ fn compound_equality_keeps_order_for_reflection_not_invariant_generic_identity()
         );
     }
 }
+
+/// LateResolvableTypeTrait::isSuperTypeOfDefault() of `static::ATOM`: a subclass can still give another constant.
+#[test]
+fn a_constant_of_an_open_class_is_never_surely_a_super_type() {
+    use pun_phpstan::types::{NeverKind, Type, class_constant_access};
+    let atom = || Type::ConstString(b"Y-m-d\\TH:i:sP".to_vec());
+    let of = |class: Type| class_constant_access(class, "ATOM");
+    let open = of(Type::Static("DateTime".into(), vec![]));
+    let known = of(Type::Object("DateTime".into(), vec![], false));
+    assert!(is_super_type_of(&open, &atom()).maybe());
+    assert!(is_super_type_of(&open, &Type::Int).no());
+    assert!(is_super_type_of(&open, &Type::Never(NeverKind::Explicit)).yes());
+    assert!(is_super_type_of(&known, &atom()).yes());
+}

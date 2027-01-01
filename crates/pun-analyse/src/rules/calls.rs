@@ -292,6 +292,12 @@ fn arguments<'arena>(
     let counts = call.counts();
     let mut variants = method.variants();
     with_scope_arguments(c, method, &mut variants);
+    if let Some(scope) = c.class_scope() {
+        let this = pun_phpstan::types::Type::This(super::declared::original_name(scope));
+        for v in &mut variants.all {
+            super::method_reflection::constants_called_on(c, v, &this);
+        }
+    }
     params::check(
         c,
         &params::select(c, variants, &counts),
@@ -725,11 +731,24 @@ fn check_named_static_method<'arena>(
     if through_scope {
         with_scope_arguments(c, &method, &mut variants);
     }
+    let receiver =
+        pun_phpstan::types::Type::Object(super::declared::original_name(class), vec![], false);
+    // a class named inside itself or a subclass stands for the scope's `static` (MutatingScope::resolveTypeByName())
+    let on_scope = scope_class
+        .filter(|k| {
+            (through_scope || matches!(class_expr, Expression::Identifier(_)))
+                && (k.name == class.name
+                    || c.codebase
+                        .is_instance_of(k.name.as_bytes(), class.name.as_bytes()))
+        })
+        .map(|k| pun_phpstan::types::Type::Static(super::declared::original_name(k), vec![]));
+    for v in &mut variants.all {
+        let receiver = on_scope.as_ref().unwrap_or(&receiver);
+        super::method_reflection::constants_called_on(c, v, receiver);
+    }
     if matches!(class_expr, Expression::Identifier(_))
         && let members::Method::User { declaring, .. } = &method
     {
-        let receiver =
-            pun_phpstan::types::Type::Object(super::declared::original_name(class), vec![], false);
         // a static call on the class that declares the method leaves its class templates at their defaults or bounds
         // (ClassReflection::getActiveTemplateTypeMap())
         let templates = if declaring.name == class.name {
@@ -749,7 +768,11 @@ fn check_named_static_method<'arena>(
                     let Some(declared) = super::types::declared_type(c, v, i) else {
                         continue;
                     };
-                    let called = super::method_reflection::called_on(&declared, &receiver);
+                    let called = if super::method_reflection::has_deferred_constant(&declared) {
+                        declared.clone()
+                    } else {
+                        super::method_reflection::called_on(&declared, &receiver)
+                    };
                     let called = super::types::with_args(&called, &scope, &names, &args);
                     if called != declared {
                         v.param_types[i] = params::ParamType::Typed(called);

@@ -32,8 +32,10 @@ mod unresolvable;
 mod verbosity;
 pub use accepts::{StrictMixed, accepts, accepts_with};
 pub use casts::{Cast, cast_is_error};
-pub(crate) use class_constant::resolve_class_constant;
-pub use class_constant::{class_constant_access, is_deferred_class_constant};
+pub use class_constant::{
+    class_constant_access, constant_access_class, is_deferred_class_constant,
+};
+pub(crate) use class_constant::{class_constant_result, resolve_class_constant};
 pub use classes::ancestor_args;
 pub use const_array::{ARRAY_COUNT_LIMIT, ShapeBuilder, oversized_array};
 pub use decide::decide_type;

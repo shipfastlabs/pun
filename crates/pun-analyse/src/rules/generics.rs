@@ -6,7 +6,9 @@ use mago_span::{HasSpan, Span};
 use mago_syntax::cst::*;
 use pun_phpstan::resolve::{Scope, has_global_alias, resolve_in, resolve_str};
 use pun_phpstan::symbols::{self, Class as Reflected};
-use pun_phpstan::types::{Level, Template, Type, ancestor_args, is_super_type_of};
+use pun_phpstan::types::{
+    Level, Template, Type, ancestor_args, constant_access_class, is_super_type_of,
+};
 
 use super::Checker;
 use super::class_names::{self, Pair};
@@ -115,6 +117,10 @@ pub(super) fn referenced_classes(ty: &Type) -> Vec<String> {
     fn walk(t: &Type, out: &RefCell<Vec<String>>) {
         if let Type::Template(t) = t {
             walk(&t.bound, out);
+            return;
+        }
+        if let Some(class) = constant_access_class(t) {
+            walk(class, out);
             return;
         }
         if let Type::Object(name, _, _)

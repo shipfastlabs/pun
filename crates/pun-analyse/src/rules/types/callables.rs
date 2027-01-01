@@ -283,25 +283,34 @@ pub(in super::super) fn acceptors(
     source: Span,
     inaccessible: &mut Option<String>,
 ) -> Option<Vec<Acceptor>> {
-    let method =
-        |class: &str, name: &str, inaccessible: &mut Option<String>| -> Option<Vec<Acceptor>> {
-            let k = c.class_like(class).found()?;
-            let m = members::method(c, k, name.as_bytes())?;
-            if !calls::can_call(c, c.class_scope(), &m.declaring_name(), m.visibility()) {
-                let v = if m.visibility().is_private() {
-                    "private"
-                } else {
-                    "protected"
-                };
-                *inaccessible = Some(format!(
-                    "Call to {v} method {}() of class {}.",
-                    m.name(),
-                    m.declaring_display(c)
-                ));
-                return Some(vec![self::inaccessible()]);
+    let method = |class: &str,
+                  on: Option<&Type>,
+                  name: &str,
+                  inaccessible: &mut Option<String>|
+     -> Option<Vec<Acceptor>> {
+        let k = c.class_like(class).found()?;
+        let m = members::method(c, k, name.as_bytes())?;
+        if !calls::can_call(c, c.class_scope(), &m.declaring_name(), m.visibility()) {
+            let v = if m.visibility().is_private() {
+                "private"
+            } else {
+                "protected"
+            };
+            *inaccessible = Some(format!(
+                "Call to {v} method {}() of class {}.",
+                m.name(),
+                m.declaring_display(c)
+            ));
+            return Some(vec![self::inaccessible()]);
+        }
+        let mut all = m.variants().all;
+        if let Some(on) = on {
+            for v in &mut all {
+                super::super::method_reflection::constants_called_on(c, v, on);
             }
-            Some(m.variants().all)
-        };
+        }
+        Some(all)
+    };
     match t {
         Type::Closure(s) | Type::Callable(Some(s)) => Some(vec![of_signature(c, s, source)]),
         Type::Callable(None) => Some(vec![self::inaccessible()]),
@@ -322,22 +331,33 @@ pub(in super::super) fn acceptors(
             })
         }
         Type::ConstString(s) => match std::str::from_utf8(s).ok()?.split_once("::") {
-            Some((class, name)) => method(class, name, inaccessible),
+            Some((class, name)) => method(class, None, name, inaccessible),
             None => c.function(s).map(|(_, v)| v.all),
         },
         Type::ConstArray(a) if a.values.len() == 2 => {
-            let class = match &a.values[0] {
-                Type::ConstString(s) => String::from_utf8_lossy(s).into_owned(),
-                Type::Object(n, _, _) | Type::Static(n, _) | Type::This(n) => n.clone(),
+            let (class, on) = match &a.values[0] {
+                Type::ConstString(s) => {
+                    let class = String::from_utf8_lossy(s).into_owned();
+                    let on = Type::Object(class.clone(), vec![], false);
+                    (class, on)
+                }
+                t @ (Type::Object(n, _, _) | Type::Static(n, _) | Type::This(n)) => {
+                    (n.clone(), t.clone())
+                }
                 _ => return None,
             };
             let Type::ConstString(name) = &a.values[1] else {
                 return None;
             };
-            method(&class, &String::from_utf8_lossy(name), inaccessible)
+            method(
+                &class,
+                Some(&on),
+                &String::from_utf8_lossy(name),
+                inaccessible,
+            )
         }
         Type::Object(n, _, _) | Type::Static(n, _) | Type::This(n) => {
-            method(n, "__invoke", inaccessible)
+            method(n, Some(t), "__invoke", inaccessible)
         }
         Type::Union(ts) => ts
             .iter()

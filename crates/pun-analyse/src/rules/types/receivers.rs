@@ -343,6 +343,10 @@ impl<'a> Checker<'a, '_> {
                             .collect();
                     }
                 });
+            } else {
+                for variant in &mut method.variants.all {
+                    method_reflection::constants_called_on(self, variant, t);
+                }
             }
             return Ok(Some(method));
         }
@@ -1203,9 +1207,13 @@ fn check_static_named<'arena>(
     };
     let first_level = c.is_top_level(call.span);
     let counts = call.counts();
+    let mut variants = method.variants();
+    for v in &mut variants.all {
+        method_reflection::constants_called_on(c, v, &t);
+    }
     params::check_scoped(
         c,
-        &params::select(c, method.variants(), &counts),
+        &params::select(c, variants, &counts),
         &counts,
         name,
         params::Call {

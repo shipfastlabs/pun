@@ -140,6 +140,314 @@
    "identifier": "argument.type",
    "message": "Parameter #1 $size of static method ClassConstantAccess\\Size::of() expects ClassConstantAccess\\Size::M|ClassConstantAccess\\Size::S, string given.",
    "tip": null
+  },
+  {
+   "file": "keys.php",
+   "line": 26,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $shape of method ClassConstantKeys\\Row::fill() expects array{string}, array{5: 'x'} given.",
+   "tip": "Array does not have offset 0."
+  },
+  {
+   "file": "keys.php",
+   "line": 26,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $open of method ClassConstantKeys\\Row::fill() expects array{0: string, name?: int}, array{5: 'x'} given.",
+   "tip": "Array does not have offset 0."
+  },
+  {
+   "file": "keys.php",
+   "line": 28,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $open of method ClassConstantKeys\\Row::fill() expects array{0: string, name?: int}, array{0: 'x', name: 'y'} given.",
+   "tip": "Offset 'name' (int) does not accept type string."
+  },
+  {
+   "file": "keys.php",
+   "line": 28,
+   "identifier": "argument.type",
+   "message": "Parameter #3 $map of method ClassConstantKeys\\Row::fill() expects array{name?: int}, array{name: 'y'} given.",
+   "tip": "Offset 'name' (int) does not accept type string."
+  },
+  {
+   "file": "receivers.php",
+   "line": 11,
+   "identifier": "constructor.unusedParameter",
+   "message": "Constructor of class ClassConstantReceivers\\Shape has an unused parameter $sides.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 46,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::resize() expects 1, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 47,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::reset() expects 1|null, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 50,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 1, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 51,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 1, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 53,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::resize() expects 1, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 54,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable array{$this(ClassConstantReceivers\\Shape), 'resize'} expects 1, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 55,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable passed to call_user_func() expects 1, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 56,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $list of method ClassConstantReceivers\\Shape::nested() expects array<1>, array{3} given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 56,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $shape of method ClassConstantReceivers\\Shape::nested() expects array{sides: 1}, array{sides: 3} given.",
+   "tip": "Offset 'sides' (1) does not accept type 3."
+  },
+  {
+   "file": "receivers.php",
+   "line": 56,
+   "identifier": "argument.type",
+   "message": "Parameter #3 $callback of method ClassConstantReceivers\\Shape::nested() expects callable(static::SIDES): void, Closure(string): null given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 67,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::resize() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 69,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::resize() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 70,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 72,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 73,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 74,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::resize() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 75,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable array{'ClassConstantReceivers\\\\Square', 'make'} expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 76,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable array{'ClassConstantReceivers\\\\Shape', 'make'} expects 1, 4 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 77,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable passed to call_user_func() expects 1, 4 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 79,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::resize() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 80,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 87,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 88,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 99,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of method ClassConstantReceivers\\Shape::resize() expects 0, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 100,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $kind of method ClassConstantReceivers\\Shape::kind() expects 'open'|'round', 'flat' given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 102,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 0, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 123,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $size of method ClassConstantReceivers\\Sized::size() expects 5, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 124,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $size of method ClassConstantReceivers\\Sized::size() expects 5, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 152,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $flag of method ClassConstantReceivers\\Flags::alias() expects 1, 2 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 158,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable array{ClassConstantReceivers\\Shape, 'resize'} expects 1, 3 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 159,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable array{ClassConstantReceivers\\Square, 'resize'} expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 160,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $kind of callable passed to call_user_func() expects 'open'|'round', 'flat' given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 161,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of callable passed to call_user_func_array() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 162,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 163,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of static method ClassConstantReceivers\\Shape::make() expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 164,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $flag of method ClassConstantReceivers\\Flags::alias() expects 1, 2 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 165,
+   "identifier": "new.resultUnused",
+   "message": "Call to new ClassConstantReceivers\\Shape() on a separate line has no effect.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 165,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $sides of class ClassConstantReceivers\\Square constructor expects 4, 1 given.",
+   "tip": null
+  },
+  {
+   "file": "receivers.php",
+   "line": 166,
+   "identifier": "new.resultUnused",
+   "message": "Call to new ClassConstantReceivers\\Shape() on a separate line has no effect.",
+   "tip": null
   }
  ]
 }

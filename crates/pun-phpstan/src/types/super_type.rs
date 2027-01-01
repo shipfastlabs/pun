@@ -19,8 +19,15 @@ pub fn is_super_type_of(a: &Type, b: &Type) -> Tri {
     if let Some(b) = super::class_constant::class_constant_result(b) {
         return is_super_type_of(a, &b);
     }
-    if let Some(a) = super::class_constant::class_constant_result(a) {
-        return is_super_type_of(&a, b);
+    if let Some(result) = super::class_constant::class_constant_result(a) {
+        // LateResolvableTypeTrait::isSuperTypeOfDefault(): another class can still give other constants
+        return if b.is_never() {
+            Tri::Yes
+        } else if super::is_deferred_class_constant(a) {
+            is_super_type_of(&result, b).and(Tri::Maybe)
+        } else {
+            is_super_type_of(&result, b)
+        };
     }
     if let Some(a) = super::larastan::resolve_late(a) {
         return is_super_type_of(&a, b);

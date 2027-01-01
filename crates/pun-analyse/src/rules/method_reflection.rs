@@ -1,5 +1,5 @@
 use mago_codex::visibility::Visibility;
-use pun_phpstan::types::{Level, Tri, Type};
+use pun_phpstan::types::{Level, Tri, Type, is_deferred_class_constant};
 
 use super::class_reflection::Reflected;
 use super::{Checker, declared, members, params};
@@ -254,8 +254,34 @@ pub(super) fn called_on(t: &Type, receiver: &Type) -> Type {
         Type::Static(..) | Type::This(_) if matches!(receiver, Type::Object(..)) => {
             receiver.clone()
         }
+        // `static::FOO` is the constant of the class the method is called on, also when that is `$this` or `static`
+        t if is_deferred_class_constant(t) => t.traverse(&|i| match i {
+            Type::Static(..) | Type::This(_) => receiver.clone(),
+            i => called_on(i, receiver),
+        }),
         _ => t.traverse(&|i| called_on(i, receiver)),
     }
+}
+
+/// Whether `t` holds a `static::FOO` or `T::FOO` whose class is not known yet.
+pub(super) fn has_deferred_constant(t: &Type) -> bool {
+    let found = std::cell::Cell::new(is_deferred_class_constant(t));
+    t.traverse(&|i| {
+        found.set(found.get() || has_deferred_constant(i));
+        i.clone()
+    });
+    found.get()
+}
+
+/// Makes the `static::FOO` constants of the parameters those of `receiver`, which the method is called on.
+pub(super) fn constants_called_on(c: &Checker, acceptor: &mut params::Acceptor, receiver: &Type) {
+    declared::with_classes(c, || {
+        for (i, t) in (super::types::declared_types(c, acceptor).into_iter()).enumerate() {
+            if let Some(t) = t.filter(has_deferred_constant) {
+                acceptor.param_types[i] = params::ParamType::Typed(called_on(&t, receiver));
+            }
+        }
+    });
 }
 
 /// `k`'s display name as PHPStan's `ClassReflection::getDisplayName()` gives it for the type `t`, with its template

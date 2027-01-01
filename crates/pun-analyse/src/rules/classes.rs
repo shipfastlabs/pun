@@ -360,7 +360,8 @@ fn check_class(
     let counts = args.unwrap_or_default();
     let mut acceptor = params::select(c, constructor.variants(), &counts);
     in_class_context(c, &mut acceptor, class);
-    static_constants_of(c, &mut acceptor, class);
+    let receiver = pun_phpstan::types::Type::Object(declared::original_name(class), vec![], false);
+    super::method_reflection::constants_called_on(c, &mut acceptor, &receiver);
     params::check(
         c,
         &acceptor,
@@ -374,30 +375,6 @@ fn check_class(
         },
         false,
     );
-}
-
-/// The `static::FOO` constants of the constructor's parameters are those of the class instantiated, as the method
-/// called on it resolves `static` (CalledOnTypeUnresolvedMethodPrototypeReflection).
-fn static_constants_of(c: &Checker, acceptor: &mut params::Acceptor, class: &ClassLikeMetadata) {
-    fn deferred(t: &pun_phpstan::types::Type) -> bool {
-        let found = std::cell::Cell::new(pun_phpstan::types::is_deferred_class_constant(t));
-        t.traverse(&|i| {
-            found.set(found.get() || deferred(i));
-            i.clone()
-        });
-        found.get()
-    }
-    let receiver = pun_phpstan::types::Type::Object(declared::original_name(class), vec![], false);
-    declared::with_classes(c, || {
-        for i in 0..acceptor.names.len() {
-            if let Some(t) = super::types::declared_type(c, acceptor, i)
-                && deferred(&t)
-            {
-                acceptor.param_types[i] =
-                    params::ParamType::Typed(super::method_reflection::called_on(&t, &receiver));
-            }
-        }
-    });
 }
 
 fn in_class_context(c: &Checker, acceptor: &mut params::Acceptor, class: &ClassLikeMetadata) {

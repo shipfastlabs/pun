@@ -612,6 +612,10 @@ fn array_key(key: Type) -> Type {
 }
 
 pub(crate) fn to_array_key(t: &Type) -> Type {
+    // LateResolvableTypeTrait::toArrayKey(): `static::FOO` as a key is the constant of the class known so far
+    if let Some(result) = crate::types::class_constant_result(t) {
+        return to_array_key(&result);
+    }
     match t {
         Type::Template(_) => t.clone(),
         Type::Mixed { .. } => Type::Benevolent(vec![Type::Int, Type::String]),
