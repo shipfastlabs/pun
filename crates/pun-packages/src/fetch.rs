@@ -27,7 +27,8 @@ pub struct Auth {
 struct Login {
     origin: String,
     username: String,
-    password: String,
+    /// The password, or the kind of token `username` is.
+    password_or_kind: String,
 }
 
 impl Default for Auth {
@@ -76,7 +77,7 @@ impl Auth {
             auth.gitlab_tokens.push(Login {
                 origin: origin.clone(),
                 username: username.clone(),
-                password: password.clone(),
+                password_or_kind: password.clone(),
             });
             auth.set(&origin, username, password);
         }
@@ -91,19 +92,19 @@ impl Auth {
         auth
     }
 
-    fn set(&mut self, origin: &str, username: String, password: String) {
+    fn set(&mut self, origin: &str, username: String, password_or_kind: String) {
         self.logins.retain(|l| l.origin != origin);
         self.logins.push(Login {
             origin: origin.into(),
             username,
-            password,
+            password_or_kind,
         });
     }
 
-    /// `getAuthentication`: the user name and the password for `origin`.
+    /// `getAuthentication`: the user name for `origin`, and the password or the kind of token.
     fn login(&self, origin: &str) -> Option<(&str, &str)> {
         (self.logins.iter().find(|l| l.origin == origin))
-            .map(|l| (l.username.as_str(), l.password.as_str()))
+            .map(|l| (l.username.as_str(), l.password_or_kind.as_str()))
     }
 
     /// `Url::getOrigin`: the URL's host, plus the port when the URL names one, so a credential for `host` never goes
@@ -194,8 +195,11 @@ pub fn redact(url: &str) -> String {
     format!("{prefix}{authority}{path}")
 }
 
-fn basic(user: &str, password: &str) -> String {
-    format!("Basic {}", base64(format!("{user}:{password}").as_bytes()))
+fn basic(user: &str, password_or_kind: &str) -> String {
+    format!(
+        "Basic {}",
+        base64(format!("{user}:{password_or_kind}").as_bytes())
+    )
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -701,7 +705,7 @@ impl Fetcher {
                 .or_else(deploy)
                 .or_else(|| {
                     let token = own(bare).or_else(|| own(origin))?;
-                    Some((token.username.clone(), token.password.clone()))
+                    Some((token.username.clone(), token.password_or_kind.clone()))
                 })
         } else {
             None

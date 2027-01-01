@@ -309,13 +309,13 @@ impl Config {
             .collect()
     }
 
-    /// The logins of an auth setting by origin: a string as the user name alone, an object as its `username` and
-    /// `password` entries.
+    /// The logins of an auth setting by origin: a string as the user name alone, an object as its entries
+    /// `username_key` and `password_key`.
     pub(crate) fn logins(
         &self,
         key: &str,
-        username: &str,
-        password: &str,
+        username_key: &str,
+        password_key: &str,
     ) -> Vec<(String, (String, Option<String>))> {
         let text = |v: Option<&Php>| match v {
             Some(Php::Scalar(Value::String(s))) => Some(s.clone()),
@@ -325,7 +325,10 @@ impl Config {
             .filter_map(|(origin, value)| {
                 let login = match value {
                     Php::Scalar(_) => (text(Some(value))?, None),
-                    _ => (text(value.get(username))?, text(value.get(password))),
+                    _ => (
+                        text(value.get(username_key))?,
+                        text(value.get(password_key)),
+                    ),
                 };
                 Some((origin.clone(), login))
             })
