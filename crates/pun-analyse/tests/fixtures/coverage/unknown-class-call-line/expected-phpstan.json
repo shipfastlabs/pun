@@ -1,0 +1,110 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "chain.php",
+   "line": 7,
+   "identifier": "class.notFound",
+   "message": "Function UnknownClassCallLine\\make() has invalid return type Missing\\Thing.",
+   "tip": null
+  },
+  {
+   "file": "chain.php",
+   "line": 9,
+   "identifier": "class.notFound",
+   "message": "Instantiated class Missing\\Thing not found.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 12,
+   "identifier": "class.notFound",
+   "message": "Parameter $t of function UnknownClassCallLine\\f() has invalid type Missing\\Thing.",
+   "tip": null
+  },
+  {
+   "file": "chain.php",
+   "line": 12,
+   "identifier": "class.notFound",
+   "message": "Parameter $u of function UnknownClassCallLine\\f() has invalid type Missing\\Thing.",
+   "tip": null
+  },
+  {
+   "file": "chain.php",
+   "line": 12,
+   "identifier": "class.notFound",
+   "message": "Parameter $v of function UnknownClassCallLine\\f() has invalid type Missing\\Thing.",
+   "tip": null
+  },
+  {
+   "file": "chain.php",
+   "line": 12,
+   "identifier": "class.notFound",
+   "message": "Parameter $w of function UnknownClassCallLine\\f() has invalid type Missing\\Thing.",
+   "tip": null
+  },
+  {
+   "file": "chain.php",
+   "line": 12,
+   "identifier": "class.notFound",
+   "message": "Parameter $x of function UnknownClassCallLine\\f() has invalid type Missing\\Thing.",
+   "tip": null
+  },
+  {
+   "file": "chain.php",
+   "line": 14,
+   "identifier": "class.notFound",
+   "message": "Call to method first() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 18,
+   "identifier": "class.notFound",
+   "message": "Access to property $prop on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 22,
+   "identifier": "class.notFound",
+   "message": "Access to property $items on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 26,
+   "identifier": "class.notFound",
+   "message": "Call to method call() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 29,
+   "identifier": "class.notFound",
+   "message": "Call to method go() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 30,
+   "identifier": "nullsafe.neverNull",
+   "message": "Using nullsafe method call on non-nullable type Missing\\Thing. Use -> instead.",
+   "tip": null
+  },
+  {
+   "file": "chain.php",
+   "line": 33,
+   "identifier": "class.notFound",
+   "message": "Call to method map() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "chain.php",
+   "line": 36,
+   "identifier": "class.notFound",
+   "message": "Call to static method create() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  }
+ ]
+}
