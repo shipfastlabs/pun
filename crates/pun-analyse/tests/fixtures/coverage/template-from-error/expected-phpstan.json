@@ -1,0 +1,89 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "error.php",
+   "line": 39,
+   "identifier": "class.notFound",
+   "message": "Parameter $u of function TemplateFromError\\f() has invalid type Missing\\Thing.",
+   "tip": null
+  },
+  {
+   "file": "error.php",
+   "line": 41,
+   "identifier": "class.notFound",
+   "message": "Call to method foo() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "error.php",
+   "line": 42,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: array{a: *ERROR*}",
+   "tip": null
+  },
+  {
+   "file": "error.php",
+   "line": 43,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: TemplateFromError\\Coll<string, mixed>",
+   "tip": null
+  },
+  {
+   "file": "error.php",
+   "line": 43,
+   "identifier": "argument.templateType",
+   "message": "Unable to resolve the template type T in call to function TemplateFromError\\wrap",
+   "tip": "See: https://phpstan.org/blog/solving-phpstan-error-unable-to-resolve-template-type"
+  },
+  {
+   "file": "error.php",
+   "line": 44,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: TemplateFromError\\Coll<string, mixed>",
+   "tip": null
+  },
+  {
+   "file": "error.php",
+   "line": 45,
+   "identifier": "class.notFound",
+   "message": "Call to method foo() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "error.php",
+   "line": 45,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: list<mixed>",
+   "tip": null
+  },
+  {
+   "file": "error.php",
+   "line": 45,
+   "identifier": "argument.templateType",
+   "message": "Unable to resolve the template type T in call to function TemplateFromError\\one",
+   "tip": "See: https://phpstan.org/blog/solving-phpstan-error-unable-to-resolve-template-type"
+  },
+  {
+   "file": "error.php",
+   "line": 46,
+   "identifier": "class.notFound",
+   "message": "Call to method foo() on an unknown class Missing\\Thing.",
+   "tip": "Learn more at https://phpstan.org/user-guide/discovering-symbols"
+  },
+  {
+   "file": "error.php",
+   "line": 46,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: TemplateFromError\\Coll<string, mixed>",
+   "tip": null
+  },
+  {
+   "file": "error.php",
+   "line": 46,
+   "identifier": "argument.templateType",
+   "message": "Unable to resolve the template type T in call to function TemplateFromError\\wrap",
+   "tip": "See: https://phpstan.org/blog/solving-phpstan-error-unable-to-resolve-template-type"
+  }
+ ]
+}

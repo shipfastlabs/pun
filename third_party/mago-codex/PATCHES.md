@@ -2042,3 +2042,11 @@ for a constant string. `$known::class === Missing::class` was reported as always
   PHPStan. Without it Larastan's `filled()` kept Laravel's `if-false` assertion.
 
 `crates/pun-analyse/tests/larastan_helper_stubs.rs` in pun-analyse covers it.
+
+## A template is not inferred from an error
+
+- `ttype/template/definition_type_replacer.rs`: `insert_bound_type()` records no lower bound that is an error type, as
+  PHPStan infers nothing from an `ErrorType`, so `collect($files)` of `array{a: *ERROR*}` is a `Collection<string, mixed>`
+  (after the "Unable to resolve the template type" error) instead of a `Collection<string, *ERROR*>`.
+
+`coverage/template-from-error` covers it against PHPStan 2.3.5 at level 9.

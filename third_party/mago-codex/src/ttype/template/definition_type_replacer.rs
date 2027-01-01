@@ -420,6 +420,12 @@ pub fn insert_bound_type(
     options: DefinitionReplacementOptions,
     argument_offset: Option<usize>,
 ) {
+    // TemplateType::inferTemplateTypes() infers nothing from an ErrorType: the template is left unresolved, and
+    // resolves to its bound
+    if bound_type.is_error() {
+        return;
+    }
+
     let bounds = template_result.lower_bounds.entry(param_name).or_default().entry(*defining_entity).or_default();
 
     let new_bound =
