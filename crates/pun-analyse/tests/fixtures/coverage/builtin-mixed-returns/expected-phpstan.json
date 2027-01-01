@@ -1,0 +1,138 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "mixed.php",
+   "line": 13,
+   "identifier": "missingType.generics",
+   "message": "Class BuiltinMixedReturns\\Result implements generic interface ArrayAccess but does not specify its types: TKey, TValue",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 45,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 46,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 47,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 48,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 49,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 50,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 51,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $macro of function BuiltinMixedReturns\\macro expects (callable(): mixed)|object, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 52,
+   "identifier": "argument.type",
+   "message": "Parameter #2 $macro of function BuiltinMixedReturns\\macro expects (callable(): mixed)|object, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 55,
+   "identifier": "missingType.iterableValue",
+   "message": "Function BuiltinMixedReturns\\offsets() has parameter $array with no value type specified in iterable type array.",
+   "tip": "See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type"
+  },
+  {
+   "file": "mixed.php",
+   "line": 57,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 58,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'y' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 58,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 59,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'y' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 59,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 60,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'x' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 60,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'y' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 60,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "mixed.php",
+   "line": 62,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function BuiltinMixedReturns\\takes expects string, mixed given.",
+   "tip": null
+  }
+ ]
+}

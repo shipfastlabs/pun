@@ -1,0 +1,82 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "reflection.php",
+   "line": 14,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ReflectionProperty",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 15,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ReflectionProperty",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 16,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ReflectionMethod",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 17,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ReflectionMethod",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 18,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ReflectionClassConstant",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 19,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ReflectionClass<$this(ReflectionNotGeneric\\Holder)>",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 20,
+   "identifier": "function.alreadyNarrowedType",
+   "message": "Call to function method_exists() with ReflectionProperty and 'isVirtual' will always evaluate to true.",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 23,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 29,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: ReflectionProperty",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 30,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: Closure",
+   "tip": null
+  },
+  {
+   "file": "reflection.php",
+   "line": 31,
+   "identifier": "phpstan.dumpType",
+   "message": "Dumped type: mixed",
+   "tip": null
+  }
+ ]
+}

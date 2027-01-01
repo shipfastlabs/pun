@@ -31,6 +31,7 @@ use mago_codex::ttype::atomic::scalar::TScalar;
 use mago_codex::ttype::atomic::scalar::class_like_string::TClassLikeString;
 use mago_codex::ttype::get_empty;
 use mago_codex::ttype::get_error;
+use mago_codex::ttype::get_explicit_mixed;
 use mago_codex::ttype::get_false;
 use mago_codex::ttype::get_int;
 use mago_codex::ttype::get_int_or_float;
@@ -221,6 +222,42 @@ fn build_prelude(php_version: u32) -> (CodebaseMetadata, SymbolReferences) {
                 .functions
                 .contains_key(&String::from_utf8_lossy(name.as_bytes()).to_ascii_lowercase())
     });
+    // A built-in that PHP declares to return `mixed`, where the stub has no return type or only an implicit one
+    // (`ReflectionMethod::invoke()`, `ArrayAccess::offsetGet()`, `Closure::call()`), returns PHPStan's declared
+    // `mixed`: it is the one that level 9 checks.
+    for ((class, name), function) in &mut metadata.function_likes {
+        if !function.flags.is_built_in() || function.return_type_declaration_metadata.is_some() {
+            continue;
+        }
+        let name = String::from_utf8_lossy(name.as_bytes()).to_ascii_lowercase();
+        let variants = if class.is_empty() {
+            builtins.functions.get(&name).map(|f| f.variants.as_slice())
+        } else {
+            builtins
+                .classes
+                .get(&String::from_utf8_lossy(class.as_bytes()).to_ascii_lowercase())
+                .and_then(|class| class.methods.get(&name))
+                .map(|m| m.variants.as_slice())
+        };
+        let declared_mixed = |v: &pun_phpstan::symbols::Variant| {
+            v.signature
+                .as_ref()
+                .is_some_and(|s| s.native_return == "mixed")
+        };
+        if !variants.is_some_and(|v| !v.is_empty() && v.iter().all(declared_mixed)) {
+            continue;
+        }
+        let implicit = function.return_type_metadata.as_ref().is_none_or(
+            |t| matches!(t.type_union.types.as_ref(), [TAtomic::Mixed(m)] if !m.is_explicit()),
+        );
+        if implicit {
+            let span = function
+                .return_type_metadata
+                .as_ref()
+                .map_or(function.span, |t| t.span);
+            function.return_type_metadata = Some(TypeMetadata::new(get_explicit_mixed(), span));
+        }
+    }
     for ((class, name), method) in &mut metadata.function_likes {
         let name = String::from_utf8_lossy(name.as_bytes()).to_ascii_lowercase();
         let effects = if class.is_empty() {

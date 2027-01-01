@@ -217,7 +217,7 @@ impl Checker<'_, '_> {
                 })
         };
         let ty = inferred_argument_in(&actual, &[], &builtin);
-        source.map_or(ty.clone(), |source| {
+        let restored = source.map_or(ty.clone(), |source| {
             if matches!(ty, Type::Mixed { explicit: false }) && self.callback_parameter(at) {
                 return source.clone();
             }
@@ -227,7 +227,40 @@ impl Checker<'_, '_> {
             } else {
                 self.unfilled(restored, source)
             }
-        })
+        });
+        self.array_access_mixed(at, restored)
+    }
+
+    /// An offset read of an `ArrayAccess` object is what its `offsetGet()` returns, which is a declared `mixed` where
+    /// nothing narrows it (ArrayAccess's `@return TValue` is the bound of an unspecified template), and an offset of
+    /// that `mixed` is one too: Mago's inferred one is not the declared `mixed` that level 9 checks.
+    fn array_access_mixed(&self, at: Span, ty: Type) -> Type {
+        let Type::Mixed { explicit: false } = ty else {
+            return ty;
+        };
+        let mut origin = self.origins.get(&at);
+        while let Some(infer::Origin::Copy(from)) = origin {
+            origin = self.origins.get(from);
+        }
+        let Some(infer::Origin::Offset(array, _)) = origin else {
+            return ty;
+        };
+        let Some(holder) = self.phpstan_type_at(*array) else {
+            return ty;
+        };
+        let names = holder.object_class_names();
+        let declared = matches!(holder, Type::Mixed { explicit: true })
+            || (holder.is_object().yes()
+                && !names.is_empty()
+                && names
+                    .iter()
+                    .all(|n| self.codebase.is_instance_of(n.as_bytes(), b"ArrayAccess")));
+
+        if declared {
+            Type::Mixed { explicit: true }
+        } else {
+            ty
+        }
     }
 
     fn callback_parameter(&self, at: Span) -> bool {
@@ -1640,6 +1673,23 @@ impl Checker<'_, '_> {
                         .rposition(|p| !p.from_unspecified_template())
                         .map_or(0, |i| i + 1);
                     args.truncate(written);
+                }
+                // Mago's stubs give these built-in classes a template that PHPStan's do not have
+                if matches!(
+                    String::from_utf8_lossy(n.name.as_bytes())
+                        .to_ascii_lowercase()
+                        .as_str(),
+                    "reflectionclassconstant"
+                        | "reflectionfiber"
+                        | "reflectionmethod"
+                        | "reflectionproperty"
+                        | "recursivetreeiterator"
+                ) && self
+                    .codebase
+                    .get_class_like(n.name.as_bytes())
+                    .is_some_and(|k| k.flags.is_built_in())
+                {
+                    args.clear();
                 }
                 // TypeNodeResolver: `Foo<Item>` on an iterable class with more templates is `Foo&iterable<Item>`
                 let value_only = !n.is_this

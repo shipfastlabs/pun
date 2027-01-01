@@ -1,0 +1,187 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "flow.php",
+   "line": 20,
+   "identifier": "offsetAccess.nonArray",
+   "message": "Cannot use array destructuring on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 21,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 22,
+   "identifier": "offsetAccess.nonArray",
+   "message": "Cannot use array destructuring on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 23,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 25,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 26,
+   "identifier": "offsetAccess.nonArray",
+   "message": "Cannot use array destructuring on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 27,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 28,
+   "identifier": "offsetAccess.nonArray",
+   "message": "Cannot use array destructuring on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 29,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 30,
+   "identifier": "offsetAccess.nonArray",
+   "message": "Cannot use array destructuring on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 31,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 32,
+   "identifier": "offsetAccess.nonArray",
+   "message": "Cannot use array destructuring on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 33,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 39,
+   "identifier": "foreach.nonIterable",
+   "message": "Argument of an invalid type mixed supplied for foreach, only iterables are supported.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 40,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 41,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $s of function ExplicitMixedFlow\\takes expects string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 52,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Id' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 52,
+   "identifier": "offsetAccess.invalidOffset",
+   "message": "Possibly invalid array key type mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 56,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 57,
+   "identifier": "offsetAccess.invalidOffset",
+   "message": "Possibly invalid array key type mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 58,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Other' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 58,
+   "identifier": "offsetAccess.invalidOffset",
+   "message": "Possibly invalid array key type mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 63,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Id' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 64,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 67,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'Id' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "flow.php",
+   "line": 67,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
+   "tip": null
+  }
+ ]
+}

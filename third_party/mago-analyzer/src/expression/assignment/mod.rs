@@ -21,6 +21,7 @@ use mago_codex::ttype::combiner::CombinerOptions;
 use mago_codex::ttype::comparator::ComparisonResult;
 use mago_codex::ttype::comparator::union_comparator;
 use mago_codex::ttype::get_array_value_parameter;
+use mago_codex::ttype::get_explicit_mixed;
 use mago_codex::ttype::get_literal_int;
 use mago_codex::ttype::get_mixed;
 use mago_codex::ttype::get_never;
@@ -1543,6 +1544,12 @@ where
 
     let mut last_index: usize = 0;
     let mut impossible = non_array;
+    // MixedType::getOffsetValueType(): what is taken out of a declared `mixed` is a declared `mixed`, even where
+    // the destructuring itself is an error
+    let impossible_type = || match destructure_type.types.as_ref() {
+        [TAtomic::Mixed(mixed)] if mixed.is_explicit() => get_explicit_mixed(),
+        _ => get_mixed(),
+    };
 
     let has_keyed_elements = target_elements.iter().any(|e| matches!(e, ArrayElement::KeyValue(_)));
     let has_non_keyed_elements = target_elements.iter().any(|e| matches!(e, ArrayElement::Value(_)));
@@ -1637,7 +1644,7 @@ where
                 let access_type = if null_source {
                     get_null()
                 } else if impossible {
-                    get_mixed()
+                    impossible_type()
                 } else {
                     let access_type = get_array_target_type_given_index(
                         context,
@@ -1675,7 +1682,7 @@ where
                 let access_type = if null_source {
                     get_null()
                 } else if impossible {
-                    get_mixed()
+                    impossible_type()
                 } else {
                     let access_type = get_array_target_type_given_index(
                         context,

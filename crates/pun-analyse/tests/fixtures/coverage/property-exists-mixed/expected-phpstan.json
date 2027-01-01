@@ -1,0 +1,54 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "exists.php",
+   "line": 8,
+   "identifier": "property.nonObject",
+   "message": "Cannot access property $x on mixed.",
+   "tip": null
+  },
+  {
+   "file": "exists.php",
+   "line": 8,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $object_or_class of function property_exists expects object|string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "exists.php",
+   "line": 9,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $object_or_class of function method_exists expects object|string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "exists.php",
+   "line": 10,
+   "identifier": "method.nonObject",
+   "message": "Cannot call method run() on class-string|object.",
+   "tip": null
+  },
+  {
+   "file": "exists.php",
+   "line": 16,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $object_or_class of function property_exists expects object|string, mixed given.",
+   "tip": null
+  },
+  {
+   "file": "exists.php",
+   "line": 17,
+   "identifier": "property.nonObject",
+   "message": "Cannot access property $y on mixed.",
+   "tip": null
+  },
+  {
+   "file": "exists.php",
+   "line": 29,
+   "identifier": "property.nonObject",
+   "message": "Cannot access property $z on object|string.",
+   "tip": null
+  }
+ ]
+}

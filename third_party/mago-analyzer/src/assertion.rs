@@ -311,6 +311,19 @@ where
                             if_types.entry(key_id).or_default().push(vec![Assertion::InArray(key_type)]);
                         }
 
+                        // Pun: AllowedArrayKeysTypes::narrowOffsetKeyType() also specifies a key that is an offset or a
+                        // property of something else, `isset($a[$b['id']])` as much as `isset($a[$id])`: what it is of
+                        // `mixed` is not an error to read afterwards
+                        if matches!(unwrap_expression(array_access.index), Expression::ArrayAccess(_) | Expression::Access(_))
+                            && let Some(key_id) = assertion_context.get_expression_id(array_access.index)
+                            && let Some(array_type) = artifacts.get_expression_type(array_access.array)
+                            && !array_type.types.is_empty()
+                            && array_type.types.as_ref().iter().all(|atomic| matches!(atomic, TAtomic::Array(array) if !array.is_empty()))
+                            && artifacts.get_expression_type(array_access.index).is_some_and(TUnion::is_mixed)
+                        {
+                            if_types.entry(key_id).or_default().push(vec![Assertion::IsIsset]);
+                        }
+
                         // Pun: PHPStan proves the array non-empty only when nothing but an array can be offset
                         // (`array|null` stays possibly empty).
                         if assertion_context.get_expression_id(access).is_none()
@@ -789,6 +802,25 @@ where
                 Some((0, vec![Assertion::IsType(TAtomic::Object(TObject::new_has_method(word(method_name))))]))
             }
             b"property_exists" if assertion_context.trust_existence_checks => {
+                // PropertyExistsTypeSpecifyingExtension asserts nothing of a value that may be a string, `mixed`
+                // included: only an object, or a type that cannot be a string, has the property afterwards.
+                let subject = argument(0).and_then(|expr| artifacts.get_expression_type(expr))?;
+                if subject.is_mixed()
+                    || subject.types.iter().any(|atomic| {
+                        matches!(
+                            atomic,
+                            TAtomic::Scalar(
+                                TScalar::String(_)
+                                    | TScalar::ArrayKey
+                                    | TScalar::Generic
+                                    | TScalar::ClassLikeString(_)
+                            )
+                        )
+                    })
+                {
+                    return None;
+                }
+
                 let property_name = argument(1)
                     .and_then(|expr| artifacts.get_expression_type(expr))
                     .and_then(|ty| ty.get_single_literal_string_value())?;

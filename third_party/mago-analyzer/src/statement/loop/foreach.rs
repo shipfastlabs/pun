@@ -16,6 +16,7 @@ use mago_codex::ttype::comparator::union_comparator;
 use mago_codex::ttype::get_array_parameters;
 use mago_codex::ttype::get_arraykey;
 use mago_codex::ttype::get_empty_keyed_array;
+use mago_codex::ttype::get_explicit_mixed;
 use mago_codex::ttype::get_mixed;
 use mago_codex::ttype::get_object;
 use mago_codex::ttype::union::TUnion;
@@ -93,6 +94,20 @@ impl<'ast, 'arena> Analyzable<'ast, 'arena> for Foreach<'arena> {
 
         if value_type.is_never() && !never_enters_loop {
             value_type = get_mixed();
+        }
+
+        // MixedType::getIterableKeyType() and getIterableValueType() keep whether the `mixed` is declared
+        if artifacts
+            .get_expression_type(iterator)
+            .is_some_and(|ty| matches!(ty.types.as_ref(), [TAtomic::Mixed(mixed)] if mixed.is_explicit()))
+        {
+            if key_type.is_mixed() {
+                key_type = get_explicit_mixed();
+            }
+
+            if value_type.is_mixed() {
+                value_type = get_explicit_mixed();
+            }
         }
 
         let mut iterator_type = artifacts.get_expression_type(iterator);
