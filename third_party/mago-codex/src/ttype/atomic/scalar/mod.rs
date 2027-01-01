@@ -464,7 +464,10 @@ impl TScalar {
             },
             TScalar::Float(f) => f.get_literal_value().is_some_and(|v| v != 0.0),
             TScalar::String(s) => s.is_truthy,
-            TScalar::ClassLikeString(_) => true,
+            // StringType::toBoolean() is a plain `bool` for a class-string: the name of a class is truthy only
+            // where it is known
+            TScalar::ClassLikeString(TClassLikeString::Literal { .. }) => true,
+            TScalar::ClassLikeString(_) => false,
             _ => false,
         }
     }

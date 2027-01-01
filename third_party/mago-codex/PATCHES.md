@@ -2050,3 +2050,11 @@ for a constant string. `$known::class === Missing::class` was reported as always
   (after the "Unable to resolve the template type" error) instead of a `Collection<string, *ERROR*>`.
 
 `coverage/template-from-error` covers it against PHPStan 2.3.5 at level 9.
+
+## The truthiness of a class-string
+
+- `ttype/atomic/scalar/mod.rs`: a `class-string` that is not a literal is not always truthy, as PHPStan's
+  `StringType::toBoolean()` is a plain `bool` for it, so `if ($classString)` and `$classString ?: $default` are no
+  constant conditions and the code after a returning `if` is reachable.
+
+`coverage/class-string-truthiness` covers it against PHPStan 2.3.5 at level 9.

@@ -1,0 +1,19 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "truthy.php",
+   "line": 53,
+   "identifier": "greater.alwaysTrue",
+   "message": "Comparison operation \">\" between int<1, max> and 0 is always true.",
+   "tip": "Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your %configurationFile%."
+  },
+  {
+   "file": "truthy.php",
+   "line": 64,
+   "identifier": "ternary.alwaysTrue",
+   "message": "Ternary operator condition is always true.",
+   "tip": null
+  }
+ ]
+}
