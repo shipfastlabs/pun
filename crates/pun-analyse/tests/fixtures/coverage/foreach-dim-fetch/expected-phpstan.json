@@ -1,0 +1,68 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "foreach.php",
+   "line": 7,
+   "identifier": "foreach.nonIterable",
+   "message": "Argument of an invalid type mixed supplied for foreach, only iterables are supported.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 8,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset mixed on mixed.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 8,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 9,
+   "identifier": "offsetAccess.nonOffsetAccessible",
+   "message": "Cannot access offset 'k' on mixed.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 9,
+   "identifier": "echo.nonString",
+   "message": "Parameter #1 (mixed) of echo cannot be converted to string.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 17,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $string of function strlen expects string, string|null given.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 24,
+   "identifier": "foreach.nonIterable",
+   "message": "Argument of an invalid type ArrayAccess<string, string|null> supplied for foreach, only iterables are supported.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 25,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $string of function strlen expects string, string|null given.",
+   "tip": null
+  },
+  {
+   "file": "foreach.php",
+   "line": 33,
+   "identifier": "argument.type",
+   "message": "Parameter #1 $string of function strlen expects string, string|null given.",
+   "tip": null
+  }
+ ]
+}

@@ -117,6 +117,8 @@ impl<'ast, 'arena> Analyzable<'ast, 'arena> for Foreach<'arena> {
             iterator_type = Some(&parameter.constraint);
         }
         let array = iterator_type.and_then(TUnion::get_single_array);
+        // MutatingScope::enterForeachKey() tracks `$a[$k]` of the key only for an iteratee that is an array
+        let iterates_array = iterator_type.is_some_and(|ty| ty.types.iter().all(TAtomic::is_array));
         let callable_array = array.and_then(|array| array.callable_array_view(context.codebase)).map(TArray::Keyed);
         let constant_entries: Option<Vec<_>> = match callable_array.as_ref().or(array) {
             Some(TArray::Keyed(array)) if array.is_constant_shape() => Some(array
@@ -266,6 +268,7 @@ impl<'ast, 'arena> Analyzable<'ast, 'arena> for Foreach<'arena> {
         };
 
         let foreach_entry = if !is_by_reference
+            && iterates_array
             && matches!(iterator, Expression::Variable(Variable::Direct(_)))
             && self.target.key().is_some_and(|key| matches!(key, Expression::Variable(Variable::Direct(_))))
             && matches!(value_expression, Expression::Variable(Variable::Direct(_)))
