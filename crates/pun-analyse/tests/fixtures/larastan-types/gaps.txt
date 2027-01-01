@@ -8,7 +8,6 @@ tests/Integration/data/model-property-model.php
 tests/Type/data/view-exists.php:10
 # closure parameters typed `relation-of<TModel, TRelation>` or `builder-of<TModel, TRelation>` (Larastan 3.12+ stubs) are
 # typed before TRelation is inferred from the argument's key, so they stay `Relation<mixed, mixed, mixed>` or `Builder<Model>`
-tests/Integration/data/bug-2516.php
 tests/Integration/data/bug-2545.php
 tests/Integration/data/model-builder.php
 tests/Integration/data/model-property-fill.php
@@ -168,35 +167,7 @@ tests/Type/data/config-repository-method.php:15
 tests/Type/data/helpers.php:190
 tests/Type/data/helpers.php:191
 tests/Type/data/helpers.php:222
-# Larastan 3.11+ collection changes (benevolent `(int|string)` keys of `collection-of`, typed keys of the generic static
-# constructors, `map()` on Eloquent collections, paginator collections, null-safe chains) are not ported
-tests/Type/data/collection-generic-static-methods.php:90
-tests/Type/data/collection-generic-static-methods.php:91
-tests/Type/data/collection-generic-static-methods.php:92
-tests/Type/data/collection-key-types.php:97
-tests/Type/data/eloquent-collection-map.php:49
-tests/Type/data/eloquent-collection-map.php:50
-tests/Type/data/eloquent-collection-map.php:51
-tests/Type/data/eloquent-collection-map.php:52
-tests/Type/data/eloquent-collection-map.php:53
-tests/Type/data/eloquent-collection-map.php:54
-tests/Type/data/eloquent-collection-map.php:79
-tests/Type/data/eloquent-collection-map.php:80
-tests/Type/data/eloquent-collection-map.php:83
-tests/Type/data/eloquent-collection-map.php:85
-tests/Type/data/eloquent-collection-map.php:87
-tests/Type/data/eloquent-collection-map.php:172
-tests/Type/data/eloquent-collection-map.php:186
-tests/Type/data/eloquent-collection-map.php:217
-tests/Type/data/paginator-extension.php
-tests/Type/data/paginator-extension.php:57
-tests/Type/data/paginator-extension.php:58
-tests/Type/data/paginator-extension.php:59
-tests/Type/data/paginator-extension.php:62
-tests/Type/data/paginator-extension.php:75
-tests/Type/data/paginator-extension.php:76
-tests/Type/data/paginator-extension.php:77
-tests/Type/data/paginator-extension.php:80
+# `setCollection()` drops the `&Countable` of an intersection item
 tests/Type/data/paginator-extension.php:116
 # other Larastan 3.11–3.14 extension changes not ported in this pass: `Auth::guard()` driver
 # classes, the passthru list from Laravel 12.15, template `class-string<TModel>` lookups, date-column casts, increment-each

@@ -1110,6 +1110,34 @@ fn has_non_null_offset(ty: &TUnion, key: &ArrayKey) -> TUnion {
     }
 }
 
+/// Whether `Model` is a supertype of the atomic type: `None` when it may or may not be.
+fn is_model(codebase: &CodebaseMetadata, a: &TAtomic) -> Option<bool> {
+    const MODEL: &[u8] = b"Illuminate\\Database\\Eloquent\\Model";
+    match a {
+        TAtomic::Object(TObject::Named(n)) if codebase.is_instance_of(n.name.as_bytes(), MODEL) => {
+            Some(true)
+        }
+        TAtomic::Object(TObject::Named(n)) => codebase
+            .get_class_like(n.name.as_bytes())
+            .is_some_and(|c| !c.kind.is_interface())
+            .then_some(false),
+        TAtomic::GenericParameter(parameter) => {
+            let mut verdicts = parameter
+                .constraint
+                .types
+                .iter()
+                .map(|a| is_model(codebase, a));
+            let first = verdicts.next()?;
+            verdicts.all(|v| v == first).then_some(first)?
+        }
+        TAtomic::Object(_) | TAtomic::Mixed(_) => None,
+        _ => Some(false),
+    }
+}
+
+/// Larastan's EloquentCollectionMapDynamicReturnTypeExtension: `map()` and `mapWithKeys()` that the collection doesn't
+/// override, with items that may or may not be models, give a base collection. Otherwise the stub's conditional return
+/// type decides, except on a collection with only a model template.
 fn eloquent_collection_map(
     context: &ProviderContext<'_, '_, '_>,
     method: &str,
@@ -1133,6 +1161,15 @@ fn eloquent_collection_map(
     let StaticClassType::Object(TObject::Named(called_on)) = &target.class_type else {
         return None;
     };
+    // a collection that overrides the method has its own contract
+    let declaring =
+        codebase.get_declaring_method_class(called_on.name.as_bytes(), method.as_bytes())?;
+    if !declaring
+        .as_bytes()
+        .eq_ignore_ascii_case(ELOQUENT_COLLECTION.as_bytes())
+    {
+        return None;
+    }
     let mut key = active_template(codebase, called_on, ELOQUENT_COLLECTION.as_bytes(), "TKey")?;
     active_template(
         codebase,
@@ -1151,45 +1188,21 @@ fn eloquent_collection_map(
             .map(|a| mago_codex::ttype::get_iterable_parameters(a, codebase))
             .collect::<Option<_>>()?;
         let (keys, values): (Vec<_>, Vec<_>) = parameters.into_iter().unzip();
-        key = super::helpers::union(codebase, keys);
+        // an `array-key` template is generalized from any scalar
+        key = super::helpers::generalize(codebase, &super::helpers::union(codebase, keys));
         value = super::helpers::union(codebase, values);
     }
-    let model = b"Illuminate\\Database\\Eloquent\\Model";
-    let is_model = |a: &TAtomic| match a {
-        TAtomic::Object(TObject::Named(n)) if codebase.is_instance_of(n.name.as_bytes(), model) => {
-            Some(true)
-        }
-        TAtomic::Object(TObject::Named(n)) => codebase
-            .get_class_like(n.name.as_bytes())
-            .is_some_and(|c| !c.kind.is_interface())
-            .then_some(false),
-        TAtomic::Object(_) | TAtomic::Mixed(_) | TAtomic::GenericParameter(_) => None,
-        _ => Some(false),
-    };
-    let verdicts: Vec<Option<bool>> = value.types.iter().map(is_model).collect();
-    let models = !verdicts.is_empty() && verdicts.iter().all(|v| *v == Some(true));
-    let no_models = verdicts.iter().all(|v| *v == Some(false));
-    if models {
-        let is_generic = codebase
-            .get_class_like(called_on.name.as_bytes())
-            .is_some_and(|k| !k.template_types.is_empty());
-        if !is_generic {
-            return Some(TUnion::from_atomic(TAtomic::Object(TObject::Named(
-                TNamedObject::new(called_on.name),
-            ))));
-        }
-        let class = String::from_utf8_lossy(called_on.name.as_bytes()).into_owned();
-        return Some(generic(codebase, &class, vec![key, value]));
-    }
-    let generic_receiver = codebase
-        .get_class_like(called_on.name.as_bytes())
-        .is_some_and(|k| !k.template_types.is_empty());
-    let open_key = key
-        .types
-        .iter()
-        .any(|a| matches!(a, TAtomic::GenericParameter(_)));
-    if method == "map" && no_models && generic_receiver && !open_key {
-        return None;
+    let first = value.types.first().map(|a| is_model(codebase, a))?;
+    if let Some(models) = first
+        && value.types.iter().all(|a| is_model(codebase, a) == first)
+    {
+        // the stub's `static<TKey, TModel>` keeps only the model on a collection whose one template it is, as PHPStan
+        // maps a generic `static` onto the subclass
+        let class = codebase.get_class_like(called_on.name.as_bytes())?;
+        return (models && class.template_types.len() == 1).then(|| {
+            let class = String::from_utf8_lossy(called_on.name.as_bytes()).into_owned();
+            generic(codebase, &class, vec![value])
+        });
     }
     Some(generic(codebase, COLLECTION, vec![key, value]))
 }

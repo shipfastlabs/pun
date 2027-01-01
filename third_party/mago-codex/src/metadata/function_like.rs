@@ -389,6 +389,12 @@ impl FunctionLikeMetadata {
         self.patch_parameters(patch);
         self.patch_templates(patch);
         self.patch_throws_and_assertions(patch);
+        // Pun: PHPStan reads a method's `@phpstan-this-out` from its stub's docblock too
+        if let Some(this_out) = patch.method_metadata.as_ref().and_then(|method| method.this_out_type.as_ref())
+            && let Some(method) = self.method_metadata.as_mut()
+        {
+            method.this_out_type = Some(this_out.clone());
+        }
         merge_explicit_docblock_flags(
             &mut self.flags,
             patch.flags,
