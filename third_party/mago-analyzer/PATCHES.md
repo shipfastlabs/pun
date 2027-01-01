@@ -6500,3 +6500,10 @@ of a union or an abstract sealed class, where `match` and `switch` need it to kn
   error on a declared `mixed`.
 
 `coverage/explicit-mixed-flow` covers it against PHPStan 2.3.5 at level 9.
+
+## The seeded super globals
+
+- `lib.rs`: `get_super_globals()` is public. Pun's `$argc`/`$argv` check compares a local with the value Mago seeds
+  every scope with, because an `if` condition's context has none of the assignments of its own.
+
+`coverage/argv-local` covers it against PHPStan 2.3.5 at level 9.

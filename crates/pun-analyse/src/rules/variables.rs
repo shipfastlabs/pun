@@ -246,13 +246,26 @@ pub(super) fn is_main(context: &HookContext<'_, '_>) -> bool {
     context.scope().get_function_like().is_none() && context.scope().get_class_like().is_none()
 }
 
+/// Whether the local `$argc` or `$argv` is still the one Mago seeds every scope with: an `if` condition's context has
+/// none of the assignments of its own (`assigned_variable_ids`), but the variable it reads is no longer the default.
+fn is_global_default(block: &mago_analyzer::context::block::BlockContext<'_>, id: mago_word::Word) -> bool {
+    let defaults = mago_analyzer::get_super_globals();
+    match (block.locals.get(&id), defaults.get(&id)) {
+        (Some(local), Some(default)) => local == default,
+        _ => true,
+    }
+}
+
 pub(super) fn defined(context: &HookContext<'_, '_>, name: &str) -> Tri {
     if super::functions::SUPERGLOBALS.contains(&&name.as_bytes()[1..]) {
         return Tri::Yes;
     }
     let block = context.block_context();
     let id = mago_word::word(name);
+    // `$argc` and `$argv` that nothing assigned fall back to Mago's globals; an assigned one is a local (an `if`
+    // condition's context has none of the assignments of its own, so `assigned_variable_ids` cannot tell)
     if matches!(name, "$argc" | "$argv")
+        && is_global_default(block, id)
         && !block.assigned_variable_ids.contains_key(&id)
         && !block.references_to_external_scope.contains(&id)
         && !block

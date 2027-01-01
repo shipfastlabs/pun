@@ -1,0 +1,47 @@
+{
+ "general": [],
+ "errors": [
+  {
+   "file": "argv.php",
+   "line": 35,
+   "identifier": "missingType.iterableValue",
+   "message": "Function ArgvLocal\\parameter() has parameter $argv with no value type specified in iterable type array.",
+   "tip": "See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type"
+  },
+  {
+   "file": "argv.php",
+   "line": 46,
+   "identifier": "variable.undefined",
+   "message": "Undefined variable: $argc",
+   "tip": null
+  },
+  {
+   "file": "argv.php",
+   "line": 50,
+   "identifier": "variable.undefined",
+   "message": "Undefined variable: $argv",
+   "tip": null
+  },
+  {
+   "file": "argv.php",
+   "line": 53,
+   "identifier": "void.pure",
+   "message": "Function ArgvLocal\\unassignedLater() returns void but does not have any side effects.",
+   "tip": null
+  },
+  {
+   "file": "argv.php",
+   "line": 55,
+   "identifier": "variable.undefined",
+   "message": "Undefined variable: $argv",
+   "tip": null
+  },
+  {
+   "file": "argv.php",
+   "line": 60,
+   "identifier": "variable.undefined",
+   "message": "Variable $argc might not be defined.",
+   "tip": null
+  }
+ ]
+}
